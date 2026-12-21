@@ -85,6 +85,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .skin.on small{color:var(--mint);font-weight:700}
 .skin.buy small{color:#ffd166;font-weight:700}
 .skin.locked{opacity:.55}
+#revive{background:#0b061899}
+#revive .card{display:flex;flex-direction:column;align-items:center;gap:12px}
+#revive h2{margin:0;font-size:30px;line-height:1.1}
+#revive p{margin:0}
+#revive p b{color:#ffd166}
+.ring{--p:1;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffd166 calc(var(--p)*360deg),#ffffff1a 0)}
+.ring b{display:grid;place-items:center;width:78px;height:78px;border-radius:50%;background:#140b28;font-size:40px}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
@@ -140,6 +147,18 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <form class="nameForm" id="nameForm2"><input id="name2" maxlength="16" placeholder="Ton pseudo" autocomplete="nickname" enterkeyhint="done"><button>Changer</button></form>
   </div>
   <button id="lbClose">Fermer</button>
+</div>
+
+<div class="ui hide" id="revive">
+  <div class="card">
+    <h2>Seconde chance ?</h2>
+    <div class="ring" id="reviveRing"><b id="reviveTime">5</b></div>
+    <p>Reprends ta partie à <b id="reviveScore">0</b> points.<br>Tu as <b id="reviveCoins">0</b> orbes.</p>
+  </div>
+  <div class="btns">
+    <button id="reviveYes">Continuer · 15 orbes</button>
+    <button class="ghost" id="reviveNo">Non merci</button>
+  </div>
 </div>
 
 <div class="ui hide" id="shop">
@@ -311,7 +330,7 @@ function mNoise(a, t, dur, vol, type, freq, space) {
 }
 function playStep(a, s, t) {
   const i = s % 16, chord = CHORDS[Math.floor(s / 16) % 4];
-  const flying = state === 'play', over = state === 'over';
+  const flying = state === 'play', over = state === 'over' || state === 'revive';
   if (i === 0) for (const m of [...chord, chord[0] + 12]) {                        // pad
     mVoice(a, t, mtof(m), STEP * 16 + .3, 'sawtooth', .022, { detune: -8, lp: 1100, attack: .5 });
     mVoice(a, t, mtof(m), STEP * 16 + .3, 'sawtooth', .022, { detune: 8, lp: 1100, attack: .5 });
@@ -333,7 +352,7 @@ setInterval(() => {
   if (!a || a.state !== 'running' || !soundOn || !musicOn || state === 'paused' || document.hidden) { mNext = 0; return; }
   if (mNext < a.currentTime) mNext = a.currentTime + .06;
   while (mNext < a.currentTime + .12) { playStep(a, mStep++, mNext); mNext += STEP; }
-  const cut = slowT > 0 ? 700 : state === 'over' ? 2200 : 16000;                   // muffle in slow-motion
+  const cut = slowT > 0 ? 700 : state === 'over' || state === 'revive' ? 2200 : 16000;                   // muffle in slow-motion
   if (cut !== mCut) { mCut = cut; musicBus(a); mFilter.frequency.setTargetAtTime(cut, a.currentTime, .15); }
 }, 25);
 
@@ -405,26 +424,29 @@ const cars = Array.from({ length: 6 }, () => ({ x: Math.random(), y: rnd(.2, .55
 // ---------- game state ----------
 let state = 'menu', t = 0, worldX = 0, shake = 0, flash = 0;
 let level = 1, lastCy = 0;
+let revived = false, banked = 0, reviveT = 0;
 let drone, pylons, items, parts, floaters, score, orbs, combo, bestCombo, slowT, shieldOn, invuln, nextGap, speed;
 
 function reset() {
   drone = { x: 0, y: H * .42, vy: 0, rot: 0, thrust: 0, r: 17 };
   pylons = []; items = []; parts = []; floaters = [];
+  revived = false; banked = 0; reviveT = 0;
   score = 0; orbs = 0; combo = 0; bestCombo = 0; slowT = 0; shieldOn = false; invuln = 0;
   speed = 200; nextGap = 0; level = 1; lastCy = 0;
 }
 reset();
 
 // ---------- difficulty ----------
-// Everything follows one curve: 0 at the start, 1 at 70 points (eased, so the
+// Everything follows one curve: 0 at the start, 1 at 120 points (eased, so the
 // first points are gentle and the late game keeps tightening).
+// Full difficulty is reached at 120 points.
 const lerp = (a, b, k) => a + (b - a) * k;
-function diff() { const k = Math.min(1, score / 70); return k * k * (3 - 2 * k); }
+function diff() { const k = Math.min(1, score / 120); return k * k * (3 - 2 * k); }
 function gapSize() { return lerp(320, 150, diff()); }           // opening between pylons
 function flySpeed() { return lerp(200, 395, diff()); }          // scroll speed
 function spacing() { return lerp(380, 225, diff()); }           // distance between pylons
 // levels: a banner when crossing each step
-const LEVELS = [0, 8, 18, 30, 45, 60, 80];
+const LEVELS = [0, 10, 25, 40, 60, 85, 115];
 const levelOf = sc => LEVELS.filter(v => sc >= v).length;
 
 function spawnPylon(x) {
@@ -434,8 +456,8 @@ function spawnPylon(x) {
   const maxJump = lerp(110, H, k);
   if (lastCy) cy = Math.max(margin + g / 2, Math.min(H - GROUND - margin - g / 2, Math.max(lastCy - maxJump, Math.min(lastCy + maxJump, cy))));
   lastCy = cy;
-  // moving pylons only from 18 points, then more often, wider and faster
-  const moving = score >= 18 && Math.random() < lerp(.2, .65, Math.min(1, (score - 18) / 50));
+  // moving pylons only from 25 points, then more often, wider and faster
+  const moving = score >= 25 && Math.random() < lerp(.2, .65, Math.min(1, (score - 25) / 80));
   const p = { x, w: 72, cy, base: cy, g, passed: false, moving, ph: Math.random() * 6.28,
     amp: moving ? lerp(25, 75, k) * rnd(.8, 1.1) : 0, sp: lerp(1.2, 2.5, k), hit: false };
   pylons.push(p);
@@ -465,7 +487,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 17;
+const VERSION = 18;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -491,25 +513,55 @@ function start() {
   nextGap = W + 60;
   flap();
 }
+// Second chance: once per game, for REVIVE_COST orbs, within 5 seconds.
+const REVIVE_COST = 15;
+function bankOrbs() {                     // move this game's orbs into the wallet (once each)
+  const add = orbs - banked; if (add <= 0) return;
+  banked = orbs; coins += add; store.set('coins', coins);
+  store.set('orbsTotal', store.get('orbsTotal', 0) + add);
+}
 function gameOver() {
   state = 'over'; shake = reduced ? 0 : 18; flash = 1;
   sfx.crash(); buzz([40, 30, 80], 'crash');
   burst(drone.x, drone.y, '#ff6f59', 40, 420, 1); burst(drone.x, drone.y, '#5cf2c8', 20, 300, .8);
+  $('pause').style.display = 'none';
+  bankOrbs();
+  if (!revived && score > 0 && coins >= REVIVE_COST) {
+    state = 'revive'; reviveT = 5;
+    $('reviveScore').textContent = score; $('reviveCoins').textContent = coins;
+    setTimeout(() => { if (state === 'revive') $('revive').classList.remove('hide'); }, 500);
+    return;
+  }
+  finishGame(650);
+}
+function revive() {
+  if (state !== 'revive' || coins < REVIVE_COST) return;
+  coins -= REVIVE_COST; store.set('coins', coins); revived = true;
+  $('revive').classList.add('hide'); $('pause').style.display = 'block';
+  // clear the pylons around the drone and give it a safe restart
+  pylons = pylons.filter(p => p.x > drone.x + 280 || p.x + p.w < drone.x - 60);
+  items = items.filter(i => !i.p || pylons.includes(i.p));
+  nextGap = Math.max(nextGap, 160);
+  drone.y = H * .42; drone.vy = -300; drone.rot = 0; drone.thrust = 1;
+  invuln = 2.5; flash = .6; combo = 0; state = 'play';
+  sfx.power(); buzz(20, 'perfect');
+  burst(drone.x, drone.y, '#ffd166', 30, 260, .7);
+  floater('Seconde chance !', drone.x + 40, drone.y - 50, '#ffd166');
+}
+function finishGame(delay) {
+  state = 'over'; $('revive').classList.add('hide');
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
-  store.set('orbsTotal', store.get('orbsTotal', 0) + orbs);
-  coins += orbs; store.set('coins', coins);
-  $('pause').style.display = 'none';
   setTimeout(() => {
     $('final').textContent = score;
     $('best').textContent = best;
     $('orbs').textContent = orbs;
     $('combo').textContent = 'x' + bestCombo;
-    $('rank').textContent = score >= 60 ? 'Légende du ciel' : score >= 35 ? 'As du pilotage' : score >= 15 ? 'Pilote confirmé' : score >= 5 ? 'Pilote' : 'Recrue';
+    $('rank').textContent = score >= 100 ? 'Légende du ciel' : score >= 60 ? 'As du pilotage' : score >= 25 ? 'Pilote confirmé' : score >= 10 ? 'Pilote' : 'Recrue';
     $('newBest').textContent = isNew && score > 0 ? 'Nouveau record !' : '';
     $('over').classList.remove('hide');
     lbAfterGame();
-  }, 650);
+  }, delay);
 }
 function togglePause(force) {
   if (state === 'play' && force !== false) { state = 'paused'; $('paused').classList.remove('hide'); }
@@ -528,7 +580,9 @@ addEventListener('keydown', e => {
     e.preventDefault();
     if (state === 'play') flap(); else if (state === 'menu') start(); else if (state === 'paused') togglePause();
     else if (state === 'over' && !$('over').classList.contains('hide')) start();
+    else if (state === 'revive') revive();
   }
+  if (e.code === 'Escape' && state === 'revive') return finishGame(0);
   if (e.code === 'Escape' && (state === 'over' || state === 'paused')) return quit();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
@@ -542,6 +596,8 @@ function quit() {
   showBest(); coinLabels(); $('menu').classList.remove('hide');
 }
 $('quit').addEventListener('click', quit);
+$('reviveYes').addEventListener('click', revive);
+$('reviveNo').addEventListener('click', () => { if (state === 'revive') finishGame(0); });
 $('quit2').addEventListener('click', quit);
 $('resume').addEventListener('click', () => togglePause(false));
 $('pause').addEventListener('click', e => { e.stopPropagation(); togglePause(true); });
@@ -732,7 +788,13 @@ function update(dt) {
 
     if (drone.y + drone.r > H - GROUND) { drone.y = H - GROUND - drone.r; return gameOver(); }
   }
-  if (state === 'over') {
+  if (state === 'revive') {
+    reviveT -= dt;
+    $('reviveTime').textContent = Math.max(0, Math.ceil(reviveT));
+    $('reviveRing').style.setProperty('--p', Math.max(0, reviveT / 5));
+    if (reviveT <= 0) finishGame(0);
+  }
+  if (state === 'over' || state === 'revive') {
     drone.vy = Math.min(drone.vy + 1850 * dt, 900);
     drone.y = Math.min(drone.y + drone.vy * dt, H - GROUND - drone.r);
     drone.rot = Math.min(drone.rot + dt * 6, 1.6);
