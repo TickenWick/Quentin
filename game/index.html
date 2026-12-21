@@ -62,7 +62,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
   <button id="play">Décoller</button>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
-  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="vib">Vibrations : activées</button></div>
+  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 
 </div>
 
@@ -104,7 +104,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('skydrift.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('skydrift.' + k, JSON.stringify(v)); } catch {} }
 };
-let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn = store.get('haptics', true);
+let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn = store.get('haptics', true), musicOn = store.get('music', true);
 
 // ---------- audio (synth, no files) ----------
 // iOS: by default Web Audio is muted by the silent switch / silent mode.
@@ -202,6 +202,71 @@ const sfx = {
   shield: () => { tone(300, 90, .35, 'sawtooth', .12); whoosh(3000, 300, .4, .2); },
   crash: () => { tone(200, 40, .5, 'sawtooth', .2); tone(90, 30, .6, 'square', .12, .05); }
 };
+// ---------- background music (generated live, no audio files) ----------
+// 104 BPM space synthwave in A minor, chords Am - F - C - G, one bar each.
+// Layers follow the game: menu = pad + soft arpeggio; flight = + bass and kick,
+// hi-hats from 5 points, snare from 15; game over = pad alone; slow-motion = muffled.
+const BPM = 104, STEP = 60 / BPM / 4;                     // one 16th note, in seconds
+const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];  // MIDI notes
+const ARP = [0, 1, 2, 3, 2, 1];                           // 6-note pattern over 16 steps: it drifts
+const mtof = m => 440 * 2 ** ((m - 69) / 12);
+let mBus = null, mFilter = null, mStep = 0, mNext = 0, mCut = 0;
+function musicBus(a) {
+  if (!mBus) {
+    mFilter = a.createBiquadFilter(); mFilter.type = 'lowpass'; mFilter.frequency.value = 16000;
+    mBus = a.createGain(); mBus.gain.value = .6;
+    mBus.connect(mFilter).connect(a.destination);
+  }
+  return mBus;
+}
+function mVoice(a, t, freq, dur, type, vol, o = {}) {
+  const osc = a.createOscillator(), g = a.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t); osc.detune.value = o.detune || 0;
+  if (o.drop) osc.frequency.exponentialRampToValueAtTime(o.drop, t + dur);
+  let out = g;
+  if (o.lp) { const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; g.connect(f); out = f; }
+  const att = o.attack || .005;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att);
+  g.gain.setValueAtTime(vol, t + Math.max(att, dur * .5)); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  osc.connect(g); out.connect(musicBus(a)); if (o.space) out.connect(echoBus(a));
+  osc.start(t); osc.stop(t + dur + .05);
+}
+function mNoise(a, t, dur, vol, type, freq, space) {
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const n = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  n.buffer = noiseBuf; f.type = type; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0005, t + dur);
+  n.connect(f).connect(g).connect(musicBus(a)); if (space) g.connect(echoBus(a));
+  n.start(t, Math.random() * .5); n.stop(t + dur + .02);
+}
+function playStep(a, s, t) {
+  const i = s % 16, chord = CHORDS[Math.floor(s / 16) % 4];
+  const flying = state === 'play', over = state === 'over';
+  if (i === 0) for (const m of [...chord, chord[0] + 12]) {                        // pad
+    mVoice(a, t, mtof(m), STEP * 16 + .3, 'sawtooth', .022, { detune: -8, lp: 1100, attack: .5 });
+    mVoice(a, t, mtof(m), STEP * 16 + .3, 'sawtooth', .022, { detune: 8, lp: 1100, attack: .5 });
+  }
+  if (over) return;
+  if (flying || i % 2 === 0) {                                                    // arpeggio
+    const k = ARP[s % ARP.length], m = (k === 3 ? chord[0] + 12 : chord[k]) + 12;
+    mVoice(a, t, mtof(m), STEP * 1.6, 'triangle', flying ? .045 : .035, { space: true });
+  }
+  if (!flying) return;
+  if (i % 2 === 0) mVoice(a, t, mtof(chord[0] - 24 + (i % 8 === 6 ? 12 : 0)), STEP * 1.8, 'sawtooth', .08, { lp: 420 });  // bass
+  if (i % 8 === 0) mVoice(a, t, 150, .28, 'sine', .32, { drop: 42 });             // kick
+  if (score >= 5 && i % 4 === 2) mNoise(a, t, .05, .06, 'highpass', 7000);        // hi-hat
+  if (score >= 15 && (i === 4 || i === 12)) mNoise(a, t, .18, .1, 'bandpass', 1800, true);  // snare
+}
+// Scheduler: every 25 ms, book the notes due in the next 120 ms on the audio clock.
+setInterval(() => {
+  const a = ac;
+  if (!a || a.state !== 'running' || !soundOn || !musicOn || state === 'paused' || document.hidden) { mNext = 0; return; }
+  if (mNext < a.currentTime) mNext = a.currentTime + .06;
+  while (mNext < a.currentTime + .12) { playStep(a, mStep++, mNext); mNext += STEP; }
+  const cut = slowT > 0 ? 700 : state === 'over' ? 2200 : 16000;                   // muffle in slow-motion
+  if (cut !== mCut) { mCut = cut; musicBus(a); mFilter.frequency.setTargetAtTime(cut, a.currentTime, .15); }
+}, 25);
+
 // Haptics. In the iPhone app (WKWebView) the native side receives the kind and
 // plays a real iOS haptic. Android browsers use vibrate(). Safari on iPhone can't.
 const nativeHaptic = window.webkit?.messageHandlers?.haptic;
@@ -351,6 +416,9 @@ $('quit').addEventListener('click', quit);
 $('quit2').addEventListener('click', quit);
 $('resume').addEventListener('click', () => togglePause(false));
 $('pause').addEventListener('click', e => { e.stopPropagation(); togglePause(true); });
+const musicLabel = () => $('music').textContent = 'Musique : ' + (musicOn ? 'activée' : 'coupée');
+musicLabel();
+$('music').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); musicLabel(); });
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé'); if (soundOn) sfx.orb(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { togglePause(true); keepAlive.pause(); } });
 $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
