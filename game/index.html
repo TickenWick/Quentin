@@ -67,6 +67,24 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #overLb{margin-top:10px;display:flex;flex-direction:column;gap:8px}
 #overLb[hidden],#board [hidden]{display:none}
 .world{color:var(--mint);font-weight:700;font-size:17px;text-align:center}
+.shopBtn{border-color:#ffd16688}
+.shopBtn span{color:#ffd166;font-weight:700}
+#shop{background:#0b0618cc}
+#shop .card{width:min(420px,92vw);max-height:78vh;display:flex;flex-direction:column;gap:10px}
+#shop h2{margin:0;font-size:28px;line-height:1.1}
+.wallet{display:flex;align-items:center;justify-content:center;gap:8px;color:#ffd166;font-size:17px}
+.wallet i{width:14px;height:14px;border-radius:50%;background:#ffd166;box-shadow:0 0 10px #ffd166}
+.wallet b{font-size:26px}
+.skins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:2px}
+.skin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 8px;border-radius:16px;background:#ffffff0d;border:2px solid #ffffff1a;color:var(--ink);font:500 15px "Chakra Petch",system-ui,sans-serif;box-shadow:none;min-height:0;cursor:pointer}
+.skin:active{transform:scale(.97);box-shadow:none}
+.skin canvas{position:static;width:96px;height:72px}
+.skin b{font-size:17px}
+.skin small{font-size:14px;color:#ffe9dcbb}
+.skin.on{border-color:var(--mint);background:#5cf2c81f}
+.skin.on small{color:var(--mint);font-weight:700}
+.skin.buy small{color:#ffd166;font-weight:700}
+.skin.locked{opacity:.55}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
@@ -85,7 +103,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <span><i style="background:#c77dff"></i>Ralenti</span>
   </div>
   <button id="play">Décoller</button>
-  <button class="ghost lbBtn" id="lbOpen" hidden>Classement des joueurs</button>
+  <div class="btns"><button class="ghost shopBtn" id="shopOpen">Boutique · <span id="coinMenu">0</span> orbes</button><button class="ghost lbBtn" id="lbOpen" hidden>Classement</button></div>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
   <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 
@@ -124,6 +142,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="lbClose">Fermer</button>
 </div>
 
+<div class="ui hide" id="shop">
+  <div class="card">
+    <h2>Boutique</h2>
+    <div class="wallet"><i></i><b id="coinShop">0</b> orbes</div>
+    <div class="skins" id="skins"></div>
+    <div class="lbMsg">Ramasse des orbes jaunes en jouant pour débloquer des drones.</div>
+  </div>
+  <button id="shopClose">Fermer</button>
+</div>
+
 <div class="ui hide" id="paused">
   <h1>Pause</h1>
   <div class="btns">
@@ -148,6 +176,23 @@ const store = {
   set(k, v) { try { localStorage.setItem('skydrift.' + k, JSON.stringify(v)); } catch {} }
 };
 let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn = store.get('haptics', true), musicOn = store.get('music', true);
+// ---------- skins ----------
+// body: gradient top/bottom, stripe, eye, flame (inner, outer), arms, antenna tip.
+// fx: 'glow' = halo, 'ghost' = see-through, 'prism' = colours cycle, 'trail' = particles behind.
+const SKINS = [
+  { id: 'classic', name: 'Classique', price: 0,   body: ['#fff6ee', '#ffb39f'], stripe: '#ff6f59', eye: '#5cf2c8', flame: ['#fff3c4', '#ffb35c'], arm: '#2b1c4d', tip: '#ff6f59' },
+  { id: 'mint',    name: 'Menthe',    price: 15,  body: ['#d8fff3', '#5cf2c8'], stripe: '#4b3680', eye: '#ff6f59', flame: ['#ffffff', '#5cf2c8'], arm: '#24123f', tip: '#4b3680' },
+  { id: 'coral',   name: 'Corail',    price: 30,  body: ['#ffd1c4', '#ff6f59'], stripe: '#fff6ee', eye: '#ffd166', flame: ['#fff3c4', '#ff6f59'], arm: '#3a2160', tip: '#ffd166' },
+  { id: 'night',   name: 'Nuit',      price: 50,  body: ['#4b3680', '#120a24'], stripe: '#5cf2c8', eye: '#ff6f59', flame: ['#e8f4ff', '#58a6ff'], arm: '#0b0618', tip: '#5cf2c8', fx: 'glow', glow: '#5cf2c8' },
+  { id: 'gold',    name: 'Or',        price: 80,  body: ['#fff1b8', '#e0a43a'], stripe: '#8a5a00', eye: '#ffffff', flame: ['#ffffff', '#ffd166'], arm: '#5a3a00', tip: '#ffffff', fx: 'trail', trail: '#ffd166' },
+  { id: 'ghost',   name: 'Fantôme',   price: 120, body: ['#e8fbff', '#9fe6ff'], stripe: '#ffffff', eye: '#1b1035', flame: ['#ffffff', '#9fe6ff'], arm: '#9fe6ff', tip: '#ffffff', fx: 'ghost', trail: '#bff0ff' },
+  { id: 'plasma',  name: 'Plasma',    price: 170, body: ['#ffb3f5', '#c77dff'], stripe: '#2b0a4d', eye: '#ffffff', flame: ['#ffffff', '#ff4fd8'], arm: '#2b0a4d', tip: '#ff4fd8', fx: 'glow', glow: '#ff4fd8', trail: '#ff4fd8' },
+  { id: 'prism',   name: 'Prisme',    price: 250, body: ['#ffffff', '#ffffff'], stripe: '#1b1035', eye: '#1b1035', flame: ['#ffffff', '#ffffff'], arm: '#1b1035', tip: '#ffffff', fx: 'prism', trail: 'prism' }
+];
+// orb wallet: every orb ever collected counts, minus what was spent in the shop
+let coins = store.get('coins', store.get('orbsTotal', 0));
+let owned = store.get('owned', ['classic']);
+let skin = SKINS.find(k => k.id === store.get('skin', 'classic')) || SKINS[0];
 
 // ---------- audio (synth, no files) ----------
 // iOS: like most games, the sound follows the silent switch (no "Now Playing" card).
@@ -420,7 +465,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 16;
+const VERSION = 17;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -453,6 +498,7 @@ function gameOver() {
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
   store.set('orbsTotal', store.get('orbsTotal', 0) + orbs);
+  coins += orbs; store.set('coins', coins);
   $('pause').style.display = 'none';
   setTimeout(() => {
     $('final').textContent = score;
@@ -470,7 +516,7 @@ function togglePause(force) {
   else if (state === 'paused' && force !== true) { state = 'play'; $('paused').classList.add('hide'); last = performance.now(); }
 }
 
-document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList, .skins')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 const tap = $('tap');
 tap.addEventListener('pointerdown', () => { audio(); if (state === 'play') flap(); });
@@ -493,7 +539,7 @@ function quit() {
   if (applyUpdate()) return;
   reset(); state = 'menu'; flash = 0; shake = 0;
   $('over').classList.add('hide'); $('paused').classList.add('hide'); $('pause').style.display = 'none';
-  showBest(); $('menu').classList.remove('hide');
+  showBest(); coinLabels(); $('menu').classList.remove('hide');
 }
 $('quit').addEventListener('click', quit);
 $('quit2').addEventListener('click', quit);
@@ -577,6 +623,44 @@ if (lbOn) {
   $('nameForm1').addEventListener('submit', e => { e.preventDefault(); if (setPseudo($('name1').value)) { $('name1').blur(); lbAfterGame(); } });
   $('nameForm2').addEventListener('submit', e => { e.preventDefault(); if (setPseudo($('name2').value)) { $('name2').blur(); lbShow(); } });
 }
+
+// ---------- shop ----------
+function coinLabels() { $('coinMenu').textContent = coins; $('coinShop').textContent = coins; }
+const previews = [];
+function renderShop() {
+  coinLabels();
+  previews.length = 0;
+  $('skins').replaceChildren(...SKINS.map(k => {
+    const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), st = document.createElement('small');
+    const has = owned.includes(k.id), on = skin.id === k.id;
+    b.className = 'skin' + (on ? ' on' : has ? '' : coins >= k.price ? ' buy' : ' locked');
+    c.width = 192; c.height = 144; previews.push([c, k]);
+    n.textContent = k.name;
+    st.textContent = on ? 'Équipé' : has ? 'Choisir' : coins >= k.price ? 'Acheter · ' + k.price : k.price + ' orbes';
+    b.append(c, n, st);
+    b.addEventListener('click', () => {
+      if (!owned.includes(k.id)) {
+        if (coins < k.price) { sfx.shield(); return; }
+        coins -= k.price; owned.push(k.id); store.set('coins', coins); store.set('owned', owned);
+        sfx.power(); buzz(20, 'perfect');
+      } else sfx.orb();
+      skin = k; store.set('skin', k.id); renderShop();
+    });
+    return b;
+  }));
+}
+function drawPreviews() {
+  if ($('shop').classList.contains('hide')) return;
+  for (const [c, k] of previews) {
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
+    g.translate(c.width / 2, c.height / 2 + Math.sin(t * 2 + k.price) * 4); g.scale(2.2, 2.2);
+    drawDrone(g, k, { time: t + k.price, flame: true, thrust: .3 + Math.sin(t * 9) * .2 });
+  }
+}
+$('shopOpen').addEventListener('click', () => { renderShop(); $('shop').classList.remove('hide'); });
+$('shopClose').addEventListener('click', () => { $('shop').classList.add('hide'); coinLabels(); });
+coinLabels();
 
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
@@ -755,40 +839,50 @@ function item(it) {
   }
   cx.restore();
 }
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const hue = (h, l = 70) => `hsl(${h % 360},95%,${l}%)`;
+// draws a drone centred on (0,0) of context g; o = { rot, thrust, look, time, flame }
+function drawDrone(g, sk, o) {
+  const tm = o.time, prism = sk.fx === 'prism', h0 = tm * 120;
+  g.save(); g.rotate(o.rot || 0);
+  if (sk.fx === 'ghost') g.globalAlpha = .62 + .12 * Math.sin(tm * 3);
+  if (sk.fx === 'glow' || prism) { g.shadowColor = prism ? hue(h0) : sk.glow; g.shadowBlur = 18; }
+  if (o.flame) {
+    const fl = 10 + (o.thrust || 0) * 22 + Math.random() * 6, fg = g.createLinearGradient(0, 10, 0, 10 + fl);
+    fg.addColorStop(0, sk.flame[0]); fg.addColorStop(.4, prism ? hue(h0 + 180) : sk.flame[1]); fg.addColorStop(1, '#ff6f5900');
+    g.fillStyle = fg;
+    for (const sx of [-10, 10]) { g.beginPath(); g.moveTo(sx - 4, 10); g.lineTo(sx + 4, 10); g.lineTo(sx, 10 + fl); g.fill(); }
+  }
+  g.fillStyle = sk.arm; g.fillRect(-26, -6, 52, 5);
+  for (const sx of [-24, 24]) {
+    g.fillStyle = '#ffffff55';
+    const rw = 13 * Math.abs(Math.sin(tm * 40 + sx));
+    g.beginPath(); g.ellipse(sx, -10, rw + 3, 2.5, 0, 0, 6.283); g.fill();
+    g.fillStyle = sk.arm; g.fillRect(sx - 2, -11, 4, 6);
+  }
+  const bg = g.createLinearGradient(-17, -14, 17, 14);
+  bg.addColorStop(0, prism ? hue(h0, 80) : sk.body[0]); bg.addColorStop(1, prism ? hue(h0 + 120, 62) : sk.body[1]);
+  g.fillStyle = bg; rrect(g, -17, -12, 34, 25, 11); g.fill();
+  g.shadowBlur = 0;
+  g.fillStyle = prism ? hue(h0 + 240, 60) : sk.stripe; g.fillRect(-17, 4, 34, 4);
+  g.fillStyle = '#1b1035'; rrect(g, -4, -7, 19, 11, 5); g.fill();
+  const eye = sk.eye === '#1b1035' ? '#5cf2c8' : sk.eye;
+  g.fillStyle = eye; g.shadowColor = eye; g.shadowBlur = 10;
+  const blink = (tm % 3.2) < .12 ? 1 : 5;
+  g.beginPath(); g.ellipse(7 + (o.look || 0), -2, 3.2, blink / 1.6, 0, 0, 6.283); g.fill();
+  g.shadowBlur = 0;
+  g.strokeStyle = sk.arm; g.lineWidth = 2; g.beginPath(); g.moveTo(-8, -12); g.lineTo(-12, -20); g.stroke();
+  g.fillStyle = prism ? hue(h0 + 60) : sk.tip; g.beginPath(); g.arc(-12, -21, 2.5, 0, 6.283); g.fill();
+  g.restore();
+}
 function droneSprite() {
   const d = drone;
   if (invuln > 0 && Math.floor(t * 20) % 2) return;
-  cx.save(); cx.translate(d.x, d.y); cx.rotate(d.rot);
-  // thruster flame
-  if (d.thrust > 0 || state === 'menu') {
-    const fl = 10 + d.thrust * 22 + Math.random() * 6;
-    const fg = cx.createLinearGradient(0, 10, 0, 10 + fl);
-    fg.addColorStop(0, '#fff3c4'); fg.addColorStop(.4, '#ffb35c'); fg.addColorStop(1, '#ff6f5900');
-    cx.fillStyle = fg;
-    for (const sx of [-10, 10]) { cx.beginPath(); cx.moveTo(sx - 4, 10); cx.lineTo(sx + 4, 10); cx.lineTo(sx, 10 + fl); cx.fill(); }
-  }
-  // arms & rotors
-  cx.fillStyle = '#2b1c4d'; cx.fillRect(-26, -6, 52, 5);
-  for (const sx of [-24, 24]) {
-    cx.fillStyle = '#ffffff55';
-    const rw = 13 * Math.abs(Math.sin(t * 40 + sx));
-    cx.beginPath(); cx.ellipse(sx, -10, rw + 3, 2.5, 0, 0, 6.283); cx.fill();
-    cx.fillStyle = '#120a24'; cx.fillRect(sx - 2, -11, 4, 6);
-  }
-  // body
-  const bg = cx.createLinearGradient(0, -14, 0, 14);
-  bg.addColorStop(0, '#fff6ee'); bg.addColorStop(1, '#ffb39f');
-  cx.fillStyle = bg; roundRect(-17, -12, 34, 25, 11); cx.fill();
-  cx.fillStyle = '#ff6f59'; cx.fillRect(-17, 4, 34, 4);
-  // visor + eye
-  cx.fillStyle = '#1b1035'; roundRect(-4, -7, 19, 11, 5); cx.fill();
-  cx.fillStyle = '#5cf2c8'; cx.shadowColor = '#5cf2c8'; cx.shadowBlur = 10;
-  const blink = (t % 3.2) < .12 ? 1 : 5;
-  cx.beginPath(); cx.ellipse(7 + Math.min(3, d.vy / -200), -2, 3.2, blink / 1.6, 0, 0, 6.283); cx.fill();
-  cx.shadowBlur = 0;
-  // antenna
-  cx.strokeStyle = '#2b1c4d'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(-8, -12); cx.lineTo(-12, -20); cx.stroke();
-  cx.fillStyle = '#ff6f59'; cx.beginPath(); cx.arc(-12, -21, 2.5, 0, 6.283); cx.fill();
+  // trail particles for skins that have one
+  if (skin.trail && (state === 'play' || state === 'menu') && Math.random() < .6)
+    parts.push({ x: d.x - 14, y: d.y + rnd(-6, 8), vx: -rnd(60, 140), vy: rnd(-20, 20), life: .5, max: .5, r: rnd(2, 3.5), col: skin.trail === 'prism' ? hue(t * 120 + rnd(0, 90)) : skin.trail });
+  cx.save(); cx.translate(d.x, d.y);
+  drawDrone(cx, skin, { rot: d.rot, thrust: d.thrust, look: Math.min(3, d.vy / -200), time: t, flame: d.thrust > 0 || state === 'menu' });
   cx.restore();
   if (shieldOn) {
     cx.save(); cx.translate(d.x, d.y);
@@ -832,6 +926,7 @@ function draw() {
   cx.globalAlpha = 1;
   if (slowT > 0) { cx.fillStyle = '#c77dff14'; cx.fillRect(0, 0, W, H); }
   hud();
+  drawPreviews();
   if (flash) { cx.fillStyle = `rgba(255,246,238,${flash * .6})`; cx.fillRect(0, 0, W, H); }
 }
 
