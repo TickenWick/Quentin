@@ -676,7 +676,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 22;
+const VERSION = 23;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -1039,9 +1039,10 @@ function updateBoss(d, dt) {
   // aimed plasma balls: 1, then 3 in a fan from the 2nd boss
   if ((b.fireT -= d) <= 0) {
     b.fireT = Math.max(.75, 1.6 - b.lvl * .15);
-    const a = Math.atan2(drone.y - b.y, drone.x - (b.x - 60)), v = 250 + b.lvl * 25;
-    for (const da of b.lvl >= 2 ? [-.22, 0, .22] : [0])
-      bullets.push({ x: b.x - 60, y: b.y, vx: Math.cos(a + da) * v, vy: Math.sin(a + da) * v, r: 9 });
+    // shots fly straight ahead (no aiming); from boss 2, three parallel shots with gaps to slip through
+    const v = 250 + b.lvl * 25;
+    for (const dy of b.lvl >= 2 ? [-85, 0, 85] : [0])
+      bullets.push({ x: b.x - 60, y: b.y + dy, vx: -v, vy: 0, r: 9 });
     tone(500, 200, .15, 'square', .04);
   }
   // horizontal laser sweep from the 2nd boss: 1 s warning line, then 0.6 s beam
