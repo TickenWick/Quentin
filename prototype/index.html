@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Devine le meme</title>
+<meta name="claude:search" content="Prototype jouable d'un jeu de quiz pour iPhone : on voit la description d'un meme photo ou vidéo célèbre d'internet et on choisit la bonne réponse parmi quatre. Chrono, points bonus de vitesse, série de bonnes réponses et joker 50/50. Look jaune vif façon écran de jeu mobile, style quiz télé.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd60a,#141414);--card:light-dark(#fff,#232323);--ink:light-dark(#141414,#fff6cc);--sub:light-dark(#4a4300,#c9c09a);--pink:#ff2e63;--ok:#12b76a;--bad:#e5484d;--y:#ffd60a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:480px;margin:0 auto;padding:16px 16px 32px;min-height:100vh;display:flex;flex-direction:column}
+h1{font-size:46px;line-height:1.02;font-weight:900;margin:24px 0 8px;letter-spacing:-.5px}
+p{margin:0 0 12px}
+button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:52px;color:var(--ink)}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:3px}
+.big{background:var(--ink);color:var(--bg);font-weight:900;font-size:20px;width:100%;box-shadow:0 5px 0 var(--pink)}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--pink)}
+.ghost{background:transparent;border:2px solid var(--ink);font-weight:700;width:100%}
+.hero{background:var(--card);border:3px solid var(--ink);border-radius:24px;padding:20px;margin:16px 0;box-shadow:8px 8px 0 var(--ink);text-align:center}
+.hero .e{font-size:64px;line-height:1.2}
+.modes{display:grid;gap:12px;margin:8px 0 16px}
+.mode{background:var(--card);border:3px solid var(--ink);text-align:start;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.mode small{display:block;font-weight:500;color:var(--sub);font-size:14px}
+.mode[aria-pressed=true]{background:var(--pink);color:#fff}.mode[aria-pressed=true] small{color:#ffe0e8}
+.best{font-weight:700;text-align:center;margin-top:12px;color:var(--sub)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.pill{background:var(--card);border:2px solid var(--ink);border-radius:99px;padding:4px 12px;font-size:15px}
+.bar{height:10px;background:var(--card);border:2px solid var(--ink);border-radius:99px;margin:12px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pink);transition:width .25s linear}
+.screen{background:#111;color:#fff;border:3px solid var(--ink);border-radius:24px;padding:18px;position:relative;box-shadow:8px 8px 0 var(--ink);margin:4px 0 18px}
+.screen .tag{position:absolute;top:12px;left:12px;background:var(--y);color:#111;font-weight:900;font-size:13px;border-radius:8px;padding:2px 8px}
+.screen .yr{position:absolute;top:12px;right:12px;color:#bbb;font-size:13px}
+.screen .e{font-size:58px;text-align:center;margin:22px 0 6px;line-height:1.2}
+.screen p{font-size:17px;margin:8px 0 0}
+.scrub{height:4px;background:#444;border-radius:2px;margin-top:14px;overflow:hidden}.scrub i{display:block;height:100%;width:35%;background:var(--pink)}
+.screen.photo .scrub{display:none}
+.q{font-weight:900;font-size:20px;margin-bottom:10px}
+.opts{display:grid;gap:10px}
+.opt{background:var(--card);border:3px solid var(--ink);font-weight:700;text-align:start;padding:10px 16px;display:flex;gap:12px;align-items:center;font-size:17px}
+.opt b{flex:none;width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px}
+.opt.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.opt.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.opt.gone{opacity:.25;pointer-events:none}
+.opt:disabled{cursor:default}
+.tools{display:flex;gap:10px;margin-top:14px}
+.tools button{flex:1;background:var(--card);border:2px solid var(--ink);font-weight:700;font-size:15px}
+.tools button:disabled{opacity:.35}
+.fact{background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:12px 16px;margin-top:14px}
+.fact strong{display:block;font-size:18px}
+.pop{position:fixed;left:50%;top:22%;transform:translate(-50%,0);font-weight:900;font-size:34px;color:var(--pink);pointer-events:none;animation:up .9s forwards;text-shadow:2px 2px 0 var(--ink)}
+@keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
+.score{font-size:84px;font-weight:900;line-height:1;text-align:center;margin:12px 0 0}
+.rank{text-align:center;font-weight:900;font-size:24px;margin:6px 0 16px}
+.recap{display:grid;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.recap li{background:var(--card);border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.recap li span:last-child{font-weight:900}
+.row{display:grid;gap:10px}
+.note{font-size:13px;color:var(--sub);text-align:center;margin-top:auto;padding-top:20px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Devine le meme</h1><p>Chargement…</p></main>
+<script>
+{
+const Q=[
+{t:"photo",y:2015,e:"👫👀💃",d:"Un gars marche avec sa copine, se retourne pour mater une fille en rouge. La copine le fixe, outrée.",a:"Distracted Boyfriend",w:["Hide the Pain Harold","Roll Safe","Bad Luck Brian"],f:"Photo de banque d'images du photographe Antonio Guillem, devenue LE format pour parler de tentation."},
+{t:"photo",y:2019,e:"😭👉😾🥗",d:"Une femme en larmes hurle en pointant du doigt. À droite, un chat blanc assis à table devant une assiette, l'air dégoûté.",a:"Woman Yelling at Cat",w:["Grumpy Cat","Side-eye Chloé","Disaster Girl"],f:"Deux images sans rapport (une émission de télé-réalité et le chat Smudge) collées ensemble."},
+{t:"photo",y:2013,e:"🐶☕🔥",d:"Un chien dessiné, assis avec une tasse dans une pièce en flammes, dit calmement que tout va bien.",a:"This Is Fine",w:["Doge","Cheems","Keyboard Cat"],f:"Tiré de la BD « Gunshow » de KC Green, utilisé pour toutes les situations de crise."},
+{t:"photo",y:2015,e:"🙅‍♂️🧡👉",d:"Un rappeur en doudoune orange refuse une chose de la main, puis pointe une autre chose avec un grand sourire.",a:"Drake Hotline Bling",w:["Gru's Plan","Galaxy Brain","Change My Mind"],f:"Captures du clip « Hotline Bling » ; le format « non / oui » le plus utilisé du web."},
+{t:"photo",y:2011,e:"👴🙂☕",d:"Un monsieur âgé aux cheveux blancs sourit devant son ordi ou une tasse… mais son regard trahit une immense souffrance.",a:"Hide the Pain Harold",w:["Stonks","Success Kid","Bernie Mittens"],f:"Un ingénieur hongrois photographié pour des banques d'images, qui a fini par embrasser sa célébrité."},
+{t:"photo",y:2007,e:"👧😏🏠🔥",d:"Une petite fille sourit malicieusement à l'objectif pendant qu'une maison brûle derrière elle.",a:"Disaster Girl",w:["Side-eye Chloé","Overly Attached Girlfriend","Success Kid"],f:"La photo a en fait été prise lors d'un exercice de pompiers. Elle a été vendue en NFT en 2021."},
+{t:"photo",y:2007,e:"👶✊🏖️",d:"Un bébé sur la plage serre le poing, une poignée de sable dans la main, l'air ultra déterminé.",a:"Success Kid",w:["Bad Luck Brian","Disaster Girl","Ermahgerd"],f:"Le bébé, Sammy, a utilisé sa célébrité pour financer la greffe de rein de son père."},
+{t:"photo",y:2013,e:"🐕👀✨",d:"Un shiba inu regarde de côté, entouré de mots en Comic Sans : « wow », « such », « very »…",a:"Doge",w:["Cheems","Grumpy Cat","Pedro le raton"],f:"La chienne Kabosu a même inspiré une cryptomonnaie, le Dogecoin."},
+{t:"photo",y:2012,e:"🐱😾",d:"Un chat à la moue éternellement renfrognée, qui dit non à tout.",a:"Grumpy Cat",w:["Keyboard Cat","Nyan Cat","Smudge le chat"],f:"Tardar Sauce devait sa tête à une forme de nanisme. Elle a même eu son propre film."},
+{t:"photo",y:2021,e:"👴🧤🪑",d:"Un sénateur américain assis sur une chaise pliante, bras croisés, avec de grosses moufles en laine, à une cérémonie.",a:"Bernie Mittens",w:["Hide the Pain Harold","Stonks","Roll Safe"],f:"Investiture de 2021 ; il a été photoshopé partout, du Seigneur des Anneaux à la Lune."},
+{t:"photo",y:2017,e:"🧠👉😎",d:"Un homme se tape la tempe du doigt avec un sourire malin, comme s'il avait trouvé une idée géniale (mais nulle).",a:"Roll Safe",w:["Galaxy Brain","Change My Mind","Drake Hotline Bling"],f:"Tiré d'une web-série britannique, « Hood Documentary »."},
+{t:"photo",y:2017,e:"🧽🐔🔤",d:"Un personnage jaune de dessin animé, plié comme une poule, avec un texte écrit en aLtErNaNt LeS mAjUsCuLeS.",a:"Mocking SpongeBob",w:["Surprised Pikachu","Kermit Tea","Gru's Plan"],f:"Utilisé pour se moquer de quelqu'un en répétant ses propos d'une voix idiote."},
+{t:"photo",y:2018,e:"⚡🐭😮",d:"Une petite créature jaune électrique, bouche grande ouverte, totalement choquée par une conséquence… pourtant évidente.",a:"Surprised Pikachu",w:["Mocking SpongeBob","Doge","This Is Fine"],f:"Une simple capture basse qualité de l'anime, devenue culte en 2018."},
+{t:"photo",y:2017,e:"🦹📋📋📋📋",d:"Un méchant en écharpe présente un plan sur 4 tableaux. Au 4e, il se rend compte que son plan est foireux.",a:"Gru's Plan",w:["Galaxy Brain","Drake Hotline Bling","Stonks"],f:"Tiré de « Moi, moche et méchant ». Le 3e et le 4e panneau sont toujours identiques."},
+{t:"photo",y:2017,e:"🧑‍💼📈",d:"Un personnage 3D tout lisse en costume, devant un graphique boursier qui monte, avec un mot mal orthographié.",a:"Stonks",w:["Galaxy Brain","Roll Safe","Chill Guy"],f:"« Meme Man », une tête 3D, devenue le symbole des mauvaises décisions financières."},
+{t:"photo",y:2024,e:"🐕👕👖😌",d:"Un chien dessiné en pull, jean et baskets, mains dans les poches, sourire en coin : rien ne le stresse.",a:"Chill Guy",w:["Doge","Cheems","This Is Fine"],f:"Dessin de l'artiste Phillip Banks, phénomène TikTok de la fin 2024."},
+{t:"photo",y:2024,e:"🦛💦👶",d:"Un bébé hippopotame pygmée d'un zoo thaïlandais, mouillé et grognon, qui mord les jambes de ses soigneurs.",a:"Moo Deng",w:["Pedro le raton","Chill Guy","Grumpy Cat"],f:"Star du zoo de Khao Kheow ; il a même eu des parodies dans des émissions américaines."},
+{t:"photo",y:2013,e:"📞😱",d:"Une candidate de télé-réalité, choquée qu'on n'ait pas de shampoing : « T'es une fille et t'as pas de shampoing ?! »",a:"Non mais allô quoi",w:["C'est pas faux","Bescherelle ta mère","Ah !"],f:"Prononcé dans « Les Anges de la télé-réalité » en 2013, repris jusque dans la presse internationale."},
+{t:"photo",y:2005,e:"⚔️🤔🍺",d:"Dans une série médiévale française, un chevalier pas très malin répond ça à chaque fois qu'il n'a rien compris.",a:"C'est pas faux",w:["Non mais allô quoi","Ah !","Mais c'est pas vrai"],f:"Perceval dans Kaamelott, qui ne comprend pas le mot « interprète »."},
+{t:"vidéo",y:2007,e:"🕺🎤🎵",d:"Tu cliques sur un lien qui promet autre chose… et tombes sur un chanteur roux des années 80 qui danse en trench-coat.",a:"Rickroll",w:["Trololo","Gangnam Style","Harlem Shake"],f:"« Never Gonna Give You Up » (1987) ; la vidéo dépasse le milliard de vues."},
+{t:"vidéo",y:2020,e:"⚰️🕺🕺🎶",d:"Des porteurs en costume dansent en rythme avec un cercueil sur les épaules, sur un son électro.",a:"Coffin Dance",w:["Harlem Shake","Gangnam Style","Grimace Shake"],f:"Des porteurs ghanéens ; le meme a explosé pendant le confinement de 2020."},
+{t:"vidéo",y:2011,e:"🐱🌈🍞",d:"Un chat en pixel art avec un corps de tartine rose vole dans l'espace en laissant un arc-en-ciel derrière lui.",a:"Nyan Cat",w:["Keyboard Cat","Grumpy Cat","Doge"],f:"La version de 10 heures sur YouTube existe vraiment."},
+{t:"vidéo",y:2007,e:"👶👶🫵😂",d:"Deux petits frères anglais : le plus jeune mord le doigt de son aîné, qui crie puis se met à rire.",a:"Charlie Bit My Finger",w:["Damn Daniel","Success Kid","Bad Luck Brian"],f:"Longtemps la vidéo virale la plus vue de YouTube. Vendue en NFT en 2021."},
+{t:"vidéo",y:2012,e:"🐎🕺🇰🇷",d:"Un chanteur sud-coréen en costume danse comme s'il chevauchait un cheval invisible.",a:"Gangnam Style",w:["Harlem Shake","What Does the Fox Say","Coffin Dance"],f:"Première vidéo à atteindre 1 milliard de vues sur YouTube."},
+{t:"vidéo",y:2013,e:"🪖🕺➡️🤪🤪🤪",d:"Une personne casquée danse seule au milieu de gens immobiles. Coupure, le beat tombe : tout le monde danse n'importe comment.",a:"Harlem Shake",w:["Gangnam Style","Coffin Dance","Ice Bucket Challenge"],f:"Des milliers de versions ont été tournées en quelques semaines, jusque dans l'armée."},
+{t:"vidéo",y:2014,e:"🪣🧊🥶",d:"Des gens, stars comprises, se renversent un seau d'eau glacée sur la tête et défient trois amis.",a:"Ice Bucket Challenge",w:["Harlem Shake","Mannequin Challenge","Grimace Shake"],f:"Il a récolté plus de 100 millions de dollars pour la recherche sur la maladie de Charcot."},
+{t:"vidéo",y:2013,e:"🦊🎤🕺",d:"Deux humoristes norvégiens en costumes d'animaux se demandent en chanson quel bruit fait un certain animal roux.",a:"What Does the Fox Say",w:["Gangnam Style","Trololo","Rickroll"],f:"Le duo Ylvis voulait faire une parodie ratée… c'est devenu un tube mondial."},
+{t:"vidéo",y:2009,e:"🎩🎶😀",d:"Un chanteur russe des années 70 en costume chante « ohoho » avec un sourire figé, sans aucune parole.",a:"Trololo",w:["Rickroll","What Does the Fox Say","Keyboard Cat"],f:"Eduard Khil, devenu une star d'internet 40 ans après l'enregistrement."},
+{t:"vidéo",y:2024,e:"🦝🔄🎶",d:"Un raton laveur tourne sur lui-même en boucle sur une chanson italienne entraînante.",a:"Pedro le raton",w:["Moo Deng","Chill Guy","Nyan Cat"],f:"Sur le remix de « Pedro » de Raffaella Carrà, tendance TikTok de 2024."},
+{t:"vidéo",y:2023,e:"🟣🥤😵",d:"Des ados goûtent un milkshake violet d'un fast-food, souhaitent un joyeux anniversaire… puis on les retrouve « morts » dans des scènes d'horreur.",a:"Grimace Shake",w:["Ice Bucket Challenge","Coffin Dance","Skibidi Toilet"],f:"Pour l'anniversaire d'une mascotte violette ; une tendance TikTok aussi absurde qu'efficace."},
+{t:"vidéo",y:2023,e:"🚽🎤📷",d:"Des têtes humaines chantonnantes sortent de cuvettes de toilettes et affrontent des hommes à tête de caméra.",a:"Skibidi Toilet",w:["Grimace Shake","Nyan Cat","Harlem Shake"],f:"Une série YouTube amateur devenue un phénomène chez les plus jeunes (milliards de vues)."},
+{t:"vidéo",y:2016,e:"👟⚪😮",d:"Un ado filme son pote à plusieurs reprises au lycée en commentant ses baskets blanches.",a:"Damn Daniel",w:["Charlie Bit My Finger","Harlem Shake","Mannequin Challenge"],f:"« Back at it again with the white Vans » ; Vans en a même profité."},
+{t:"vidéo",y:2016,e:"🧍🧍‍♀️⏸️",d:"Des groupes de gens restent figés en pleine action pendant que la caméra se balade, sur « Black Beatles ».",a:"Mannequin Challenge",w:["Ice Bucket Challenge","Harlem Shake","Coffin Dance"],f:"Même des équipes de sport et des politiques s'y sont mis."},
+{t:"vidéo",y:2007,e:"🐱🎹🕶️",d:"Un chat en t-shirt bleu « joue » un air de clavier pour accompagner la fin d'une vidéo ratée.",a:"Keyboard Cat",w:["Nyan Cat","Grumpy Cat","Doge"],f:"« Play him off, Keyboard Cat » : on l'ajoutait à la fin des vidéos de chutes."}
+];
+const MODES={mix:{n:"Mélange",s:"Photos + vidéos",f:()=>true},photo:{n:"Photos",s:"Images cultes",f:q=>q.t==="photo"},video:{n:"Vidéos",s:"Clips viraux",f:q=>q.t==="vidéo"}};
+const LEN=10,TIME=15;
+const app=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let best={};try{best=JSON.parse(localStorage.getItem("dlm-best")||"{}")}catch(e){}
+let S={view:"home",mode:"mix"},timer=null;
+window.claude?.hot?.snapshot?.(()=>S);
+
+function home(){
+  clearInterval(timer);S.view="home";
+  app.innerHTML=`<h1>Devine<br>le meme</h1><p>Une description, 4 réponses, 15 secondes. Prouve que tu as vraiment grandi sur internet.</p>
+  <div class="hero"><div class="e">🐶☕🔥</div><strong>Un chien, un café, une pièce en feu…</strong><br><span style="color:var(--sub)">Tu l'as ? Alors tu es prêt.</span></div>
+  <div class="modes">${Object.entries(MODES).map(([k,m])=>`<button class="mode" data-m="${k}" aria-pressed="${S.mode===k}"><span>${m.n}<small>${m.s}</small></span><span>${Q.filter(m.f).length} memes</span></button>`).join("")}</div>
+  <button class="big" id="go">Jouer</button>
+  <div class="best">${best[S.mode]?`Record (${MODES[S.mode].n}) : ${best[S.mode]} pts`:"Pas encore de record"}</div>
+  <div class="note">Prototype · ${Q.length} memes pour l'instant</div>`;
+  app.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;home()});
+  document.getElementById("go").onclick=start;
+}
+function start(){
+  const pool=shuf(Q.filter(MODES[S.mode].f)).slice(0,LEN);
+  S={view:"play",mode:S.mode,i:0,score:0,streak:0,maxStreak:0,joker:true,skip:true,log:[],
+     qs:pool.map(q=>({q:Q.indexOf(q),o:shuf([q.a,...q.w])}))};
+  ask();
+}
+function ask(){
+  S.left=TIME;S.answered=null;S.hidden=[];draw();
+  clearInterval(timer);
+  timer=setInterval(()=>{S.left-=.25;const b=app.querySelector(".bar i");if(b)b.style.width=(S.left/TIME*100)+"%";
+    const tl=app.querySelector("#tl");if(tl)tl.textContent=Math.ceil(S.left)+" s";
+    if(S.left<=0)answer(-1)},250);
+}
+function draw(){
+  const c=S.qs[S.i],q=Q[c.q],done=S.answered!==null;
+  app.innerHTML=`<div class="top"><span class="pill">${S.i+1}/${S.qs.length}</span><span class="pill">🔥 ${S.streak}</span><span class="pill">${S.score} pts</span><span class="pill" id="tl">${Math.ceil(S.left)} s</span></div>
+  <div class="bar"><i style="width:${S.left/TIME*100}%"></i></div>
+  <div class="screen ${q.t==="photo"?"photo":""}"><span class="tag">${q.t.toUpperCase()}</span><span class="yr">${q.y}</span>
+   <div class="e" aria-hidden="true">${q.e}</div><p>${esc(q.d)}</p><div class="scrub"><i></i></div></div>
+  <div class="q">C'est quel meme ?</div>
+  <div class="opts">${c.o.map((o,k)=>{let cl="opt";if(done){if(o===q.a)cl+=" ok";else if(k===S.answered)cl+=" bad"}else if(S.hidden.includes(k))cl+=" gone";
+    return`<button class="${cl}" data-k="${k}" ${done?"disabled":""}><b>${"ABCD"[k]}</b>${esc(o)}</button>`}).join("")}</div>
+  ${done?`<div class="fact"><strong>${S.answered===-2?"Passé":c.o[S.answered]===q.a?"Bien vu !":S.answered===-1?"Temps écoulé":"Raté !"} · ${esc(q.a)}</strong>${esc(q.f)}</div>
+   <div style="margin-top:14px"><button class="big" id="next">${S.i+1<S.qs.length?"Suivant":"Voir mon score"}</button></div>`
+  :`<div class="tools"><button id="j50" ${S.joker?"":"disabled"}>50/50</button><button id="sk" ${S.skip?"":"disabled"}>Passer</button><button id="quit">Quitter</button></div>`}`;
+  if(done){document.getElementById("next").onclick=()=>{S.i++;S.i<S.qs.length?ask():end()}}
+  else{
+    app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>answer(+b.dataset.k));
+    document.getElementById("j50").onclick=()=>{S.joker=false;S.hidden=shuf(c.o.map((o,k)=>k).filter(k=>c.o[k]!==q.a)).slice(0,2);draw()};
+    document.getElementById("sk").onclick=()=>{S.skip=false;answer(-2)};
+    document.getElementById("quit").onclick=home;
+  }
+}
+function answer(k){
+  if(S.answered!==null)return;clearInterval(timer);
+  const c=S.qs[S.i],q=Q[c.q],ok=k>=0&&c.o[k]===q.a;let pts=0;
+  if(ok){S.streak++;S.maxStreak=Math.max(S.maxStreak,S.streak);pts=100+Math.round(S.left/TIME*100)+(S.streak>=3?50:0);S.score+=pts;
+    const p=document.createElement("div");p.className="pop";p.textContent="+"+pts;document.body.append(p);setTimeout(()=>p.remove(),900)}
+  else if(k!==-2)S.streak=0;
+  S.answered=k;S.log.push({a:q.a,ok,pts,skip:k===-2});
+  try{navigator.vibrate?.(ok?30:[60,40,60])}catch(e){}
+  draw();
+}
+function end(){
+  S.view="end";const good=S.log.filter(l=>l.ok).length,n=S.log.length;
+  const rank=good>=9?"Légende d'internet":good>=7?"Roi du scroll":good>=5?"Connaisseur":good>=3?"Touriste du web":"Boomer certifié";
+  const rec=S.score>(best[S.mode]||0);if(rec){best[S.mode]=S.score;try{localStorage.setItem("dlm-best",JSON.stringify(best))}catch(e){}}
+  const share=`Devine le meme — ${S.score} pts (${good}/${n}) ${S.log.map(l=>l.ok?"🟩":l.skip?"⬜":"🟥").join("")} « ${rank} »`;
+  app.innerHTML=`<h1>Score final</h1><div class="score">${S.score}</div>
+  <div class="rank">${rank}${rec?" · nouveau record !":""}</div>
+  <p style="text-align:center">${good}/${n} bonnes réponses · meilleure série : ${S.maxStreak}</p>
+  <ul class="recap">${S.log.map(l=>`<li><span>${l.ok?"✅":l.skip?"⏭️":"❌"} ${esc(l.a)}</span><span>${l.pts?"+"+l.pts:"0"}</span></li>`).join("")}</ul>
+  <div class="row"><button class="big" id="again">Rejouer</button><button class="ghost" id="cp">Copier mon score</button><button class="ghost" id="hm">Changer de mode</button></div>`;
+  document.getElementById("again").onclick=start;document.getElementById("hm").onclick=home;
+  document.getElementById("cp").onclick=async e=>{try{await navigator.clipboard.writeText(share);e.target.textContent="Copié !"}catch(x){e.target.textContent="Copie impossible ici"}};
+}
+function boot(d){if(d&&d.view==="play"&&d.qs){S=d;ask()}else{if(d&&d.mode)S.mode=d.mode;home()}}
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
