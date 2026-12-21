@@ -100,3 +100,9 @@ sh /dev/mnd.sh backup /dev/usb
   qui réapparaissent indiquent une eMMC à remplacer.
 - Programme Windows testé avec PowerShell 7 sous Linux et un port série simulé.
 - Testé sur PC avec des partitions simulées, pas sur un vrai Media Nav.
+
+## Coupures CarPlay
+
+`Test-CarPlay.bat` démarre p2 temporairement et enregistre le journal système, l'état
+USB et les processus CarPlay (`carplay.sh`) pendant 25 minutes au plus. Appuyer sur Entrée
+sur le PC au moment de la coupure. Le script n'écrit rien sur l'eMMC.

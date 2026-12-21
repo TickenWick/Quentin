@@ -1,8 +1,8 @@
 ﻿# Diagnostic Media Nav par le port série. Sans -Reparer, n'écrit rien sur l'eMMC
-# (-TestP2 démarre l'appareil normalement, qui écrit alors ses propres données).
+# (-TestP2 et -CarPlay démarrent l'appareil normalement, et il écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
+      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -167,9 +167,11 @@ $code = 1
 try {
     if ($TestP2) { Write-Host '=== Test de démarrage sur p2 (temporaire) ===' -ForegroundColor Cyan }
     elseif ($Reparer) { Write-Host '=== Réparation : copie du système sain (p2, p6) vers p3 et p7 ===' -ForegroundColor Cyan }
+    elseif ($CarPlay) { Write-Host '=== Enregistrement d''une coupure CarPlay ===' -ForegroundColor Cyan }
     else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
     $nom = 'mnd.sh'
     if ($Reparer) { $nom = 'copie.sh' }
+    if ($CarPlay) { $nom = 'carplay.sh' }
     $source = Join-Path $PSScriptRoot $nom
     if (-not (Test-Path $source)) { throw "$nom doit être dans le même dossier que ce programme (extraire tout le ZIP)." }
     $texte = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
@@ -298,6 +300,40 @@ try {
             }
         }
     }
+    if ($CarPlay) {
+        $script:tampon = ''
+        $serie.Write("umount /proc; sh /dev/carplay.sh < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
+        Write-Host "L'autoradio démarre normalement. Attends le message vert (1 à 3 minutes)."
+        $fin = (Get-Date).AddMinutes(5)
+        $pret = $false
+        $marque = $false
+        while ((Get-Date) -lt $fin) {
+            if (-not (Lire)) { Start-Sleep -Milliseconds 20 }
+            if ($script:tampon -match 'U-Boot 20\d\d') { throw "L'autoradio a redémarré pendant l'enregistrement." }
+            if (-not $pret -and $script:tampon.Contains('MND PRET')) {
+                $pret = $true
+                $fin = (Get-Date).AddMinutes($Minutes)
+                Write-Host 'PRÊT. Branche l''iPhone en façade et lance CarPlay.' -ForegroundColor Green
+                Write-Host 'Dès que CarPlay coupe, appuie sur Entrée ICI, sur le PC.' -ForegroundColor Yellow
+            }
+            if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
+            if ($pret -and -not $marque) {
+                $touche = $false
+                try { while ([Console]::KeyAvailable) { if ([Console]::ReadKey($true).Key -eq 'Enter') { $touche = $true } } } catch { }
+                if ($touche) {
+                    $marque = $true
+                    [void]$journal.Append("`n##### COUPURE SIGNALÉE $(Get-Date -Format HH:mm:ss) #####`n")
+                    Write-Host "Coupure notée. Encore $Apres secondes, ne touche à rien."
+                    $fin = (Get-Date).AddSeconds($Apres)
+                }
+            }
+        }
+        if (-not $pret) { throw "L'enregistrement n'a pas démarré." }
+        if (-not $marque) { Write-Host 'Aucune coupure signalée pendant le test.' }
+        Write-Host 'TERMINÉ. Tu peux couper l''alimentation, puis rallumer.' -ForegroundColor Green
+        $code = 0
+        return
+    }
     [void](Commande 'umount /dev/p3 2> /dev/null' 15)
     $rapport = Commande "sh /dev/mnd.sh diag$option" 300 $true
     if ($script:env_uboot) { $rapport += "`n--- printenv`n" + $script:env_uboot }
@@ -328,7 +364,7 @@ try {
     Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
 } finally {
     if ($serie -and $serie.IsOpen) { $serie.Close() }
-    if (($code -ne 0 -or $Reparer) -and $journal.Length -gt 0) {
+    if (($code -ne 0 -or $Reparer -or $CarPlay) -and $journal.Length -gt 0) {
         $trace = Join-Path $Dossier ('journal-serie-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
         [IO.File]::WriteAllText($trace, $journal.ToString())
         Write-Host "Envoie ce fichier : $trace" -ForegroundColor Cyan
