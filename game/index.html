@@ -39,6 +39,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .tips{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:14px;color:#ffe9dc;background:#140b2899;border-radius:999px;padding:8px 16px}
 .tips i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;font-style:normal}
 #pause{position:fixed;top:calc(env(safe-area-inset-top) + 12px);right:calc(env(safe-area-inset-right) + 12px);width:44px;height:44px;padding:0;min-height:44px;border-radius:50%;background:#140b2899;border:1px solid #ffffff33;box-shadow:none;color:var(--ink);font-size:16px;display:none}
+.trophy{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#ffd16622;border:1px solid #ffd16666;border-radius:14px;padding:10px 16px;margin:4px 0 10px;color:#ffd166;font-weight:700;font-size:15px;text-align:start}
+.trophy b{font-size:30px;line-height:1}
+.trophy[hidden]{display:none}
+#menuBest{min-width:min(260px,80vw)}
+.btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
+.btns .ghost{font-size:18px;padding:12px 26px;min-height:52px}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
@@ -55,7 +61,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <span><i style="background:#c77dff"></i>Ralenti</span>
   </div>
   <button id="play">Décoller</button>
-  <p id="menuBest"></p>
+  <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
   <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 </div>
 
@@ -63,17 +69,23 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div class="card">
     <div class="rank" id="rank"></div>
     <div class="big" id="final">0</div>
-    <div class="row"><span>Record</span><b id="best">0</b></div>
+    <div class="trophy"><span>Meilleur score sur ce téléphone</span><b id="best">0</b></div>
     <div class="row"><span>Orbes ramassés</span><b id="orbs">0</b></div>
     <div class="row"><span>Meilleur combo</span><b id="combo">0</b></div>
     <div class="new" id="newBest"></div>
   </div>
-  <button id="again">Rejouer</button>
+  <div class="btns">
+    <button id="again">Rejouer</button>
+    <button class="ghost" id="quit">Quitter</button>
+  </div>
 </div>
 
 <div class="ui hide" id="paused">
   <h1>Pause</h1>
-  <button id="resume">Reprendre</button>
+  <div class="btns">
+    <button id="resume">Reprendre</button>
+    <button class="ghost" id="quit2">Quitter</button>
+  </div>
 </div>
 
 <script>
@@ -273,10 +285,19 @@ addEventListener('keydown', e => {
     if (state === 'play') flap(); else if (state === 'menu') start(); else if (state === 'paused') togglePause();
     else if (state === 'over' && !$('over').classList.contains('hide')) start();
   }
+  if (e.code === 'Escape' && (state === 'over' || state === 'paused')) return quit();
   if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
 });
 $('play').addEventListener('click', () => { audio(); start(); });
 $('again').addEventListener('click', () => { audio(); start(); });
+// "Quitter": back to the title screen (a web app can't close itself on iPhone)
+function quit() {
+  reset(); state = 'menu'; flash = 0; shake = 0;
+  $('over').classList.add('hide'); $('paused').classList.add('hide'); $('pause').style.display = 'none';
+  showBest(); $('menu').classList.remove('hide');
+}
+$('quit').addEventListener('click', quit);
+$('quit2').addEventListener('click', quit);
 $('resume').addEventListener('click', () => togglePause(false));
 $('pause').addEventListener('click', e => { e.stopPropagation(); togglePause(true); });
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé'); if (soundOn) sfx.orb(); });
@@ -285,7 +306,8 @@ $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
 const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'activées' : 'coupées');
 vibLabel();
 $('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('haptics', hapticsOn); vibLabel(); if (hapticsOn) buzz(10); });
-$('menuBest').textContent = best ? 'Record : ' + best : '';
+function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
+showBest();
 
 // ---------- update ----------
 function circleRect(cx_, cy_, r, x, y, w, h) {
