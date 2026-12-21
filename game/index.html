@@ -22,7 +22,7 @@ body{color:var(--ink);font:16px/1.4 "Chakra Petch",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #tap{position:fixed;inset:0;display:block;cursor:pointer}
 #tap input{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:.01;margin:0;pointer-events:none}
-#ver{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 6px);right:12px;left:12px;text-align:right;font-size:13px;opacity:.6;pointer-events:none}
+#ver{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 6px);right:12px;font-size:13px;opacity:.5;pointer-events:none}
 .ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);text-align:center;pointer-events:none;transition:opacity .25s}
 .ui.hide{opacity:0;visibility:hidden}
 .ui>*{pointer-events:auto}
@@ -87,7 +87,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="play">Décoller</button>
   <button class="ghost lbBtn" id="lbOpen" hidden>Classement des joueurs</button>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
-  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button><button class="ghost" id="silent" hidden>Mode silencieux : muet</button></div>
+  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 
 </div>
 
@@ -136,9 +136,6 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 {
 const cv = document.getElementById('c'), cx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-let lastErr = '';
-addEventListener('error', e => { lastErr = (e.message || 'erreur') + (e.lineno ? ' @' + e.lineno : ''); });
-addEventListener('unhandledrejection', e => { lastErr = String(e.reason && e.reason.message || e.reason).slice(0, 60); });
 let H = 720;   // logical world height: grows on tall phones (iPhone Pro Max) so the view isn't cramped
 let safeTop = 0;
 let W = 400, scale = 1, dpr = 1;
@@ -153,8 +150,7 @@ const store = {
 let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn = store.get('haptics', true), musicOn = store.get('music', true);
 
 // ---------- audio (synth, no files) ----------
-// iOS: by default Web Audio is muted by the silent switch / silent mode.
-// Asking for a "playback" session makes the game audible like a music app (iOS 17+).
+// iOS: like most games, the sound follows the silent switch (no "Now Playing" card).
 let ac = null, unlocked = false;
 function audio() {
   if (!soundOn) return null;
@@ -164,42 +160,8 @@ function audio() {
 }
 // iOS only starts audio inside a real gesture (touchend / click, not touchstart):
 // play one silent sample there so later sounds are allowed.
-// Build a small WAV file in memory (8-bit mono). Used for the silent keep-alive
-// track and for the test beep.
-function wavURL(sec, fn) {
-  const rate = 22050, n = Math.floor(rate * sec), b = new Uint8Array(44 + n), v = new DataView(b.buffer);
-  const str = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
-  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true);
-  v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
-  for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(fn(i / rate) * 100);
-  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-}
-// Optional iOS trick ("Mode silencieux : avec son"): while an <audio> element plays
-// (here: silence), the page counts as a media player, so silent mode can't mute it.
-// Downside: iOS then shows it as music in the Dynamic Island and on the lock screen,
-// so it's off by default. Off = no src at all, which removes the "Now Playing" card.
-let silentPlay = store.get('silentPlay', false);
-// iOS audio session: "playback" plays through silent mode but makes iOS show the game
-// as music (Dynamic Island, lock screen). "auto" (Safari's default) shows no card and
-// lets silent mode mute the game. ("ambient" silenced the game entirely on iOS 26.)
-// The "Mode silencieux" button picks between the two.
-function setSession() { try { if (navigator.audioSession) navigator.audioSession.type = silentPlay ? 'playback' : 'auto'; } catch {} }
-setSession();
-const silentURL = wavURL(1, () => 0), keepAlive = new Audio();
-keepAlive.loop = true; keepAlive.setAttribute('playsinline', '');
-function keepAliveOn() {
-  if (!keepAlive.getAttribute('src')) keepAlive.src = silentURL;
-  if (keepAlive.paused) keepAlive.play().catch(() => {});
-  try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Skydrift 2027', artist: 'Musique du jeu', artwork: [{ src: 'icon.png', sizes: '180x180', type: 'image/png' }] }); } catch {}
-}
-function keepAliveOff() {
-  if (!keepAlive.getAttribute('src')) return;
-  keepAlive.pause(); keepAlive.removeAttribute('src'); keepAlive.load();
-}
 function unlockAudio() {
   if (!soundOn) return;
-  if (silentPlay && !nativeHaptic && !document.hidden) keepAliveOn();
   const a = audio(); if (!a) return;
   if (!unlocked || a.state !== 'running') {
     try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); unlocked = true; } catch {}
@@ -397,22 +359,40 @@ const cars = Array.from({ length: 6 }, () => ({ x: Math.random(), y: rnd(.2, .55
 
 // ---------- game state ----------
 let state = 'menu', t = 0, worldX = 0, shake = 0, flash = 0;
+let level = 1, lastCy = 0;
 let drone, pylons, items, parts, floaters, score, orbs, combo, bestCombo, slowT, shieldOn, invuln, nextGap, speed;
 
 function reset() {
   drone = { x: 0, y: H * .42, vy: 0, rot: 0, thrust: 0, r: 17 };
   pylons = []; items = []; parts = []; floaters = [];
   score = 0; orbs = 0; combo = 0; bestCombo = 0; slowT = 0; shieldOn = false; invuln = 0;
-  speed = 230; nextGap = 0;
+  speed = 200; nextGap = 0; level = 1; lastCy = 0;
 }
 reset();
 
-function gapSize() { return Math.max(158, 232 - score * 2.2); }
+// ---------- difficulty ----------
+// Everything follows one curve: 0 at the start, 1 at 70 points (eased, so the
+// first points are gentle and the late game keeps tightening).
+const lerp = (a, b, k) => a + (b - a) * k;
+function diff() { const k = Math.min(1, score / 70); return k * k * (3 - 2 * k); }
+function gapSize() { return lerp(270, 150, diff()); }           // opening between pylons
+function flySpeed() { return lerp(200, 395, diff()); }          // scroll speed
+function spacing() { return lerp(350, 225, diff()); }           // distance between pylons
+// levels: a banner when crossing each step
+const LEVELS = [0, 8, 18, 30, 45, 60, 80];
+const levelOf = sc => LEVELS.filter(v => sc >= v).length;
+
 function spawnPylon(x) {
-  const g = gapSize(), margin = 90;
-  const cy = rnd(margin + g / 2, H - GROUND - margin - g / 2);
-  const moving = score >= 8 && Math.random() < Math.min(.55, .15 + score * .015);
-  const p = { x, w: 72, cy, base: cy, g, passed: false, moving, ph: Math.random() * 6.28, amp: moving ? rnd(30, 60) : 0, hit: false };
+  const g = gapSize(), margin = 90, k = diff();
+  let cy = rnd(margin + g / 2, H - GROUND - margin - g / 2);
+  // early on the next opening stays close to the previous one
+  const maxJump = lerp(110, H, k);
+  if (lastCy) cy = Math.max(margin + g / 2, Math.min(H - GROUND - margin - g / 2, Math.max(lastCy - maxJump, Math.min(lastCy + maxJump, cy))));
+  lastCy = cy;
+  // moving pylons only from 18 points, then more often, wider and faster
+  const moving = score >= 18 && Math.random() < lerp(.2, .65, Math.min(1, (score - 18) / 50));
+  const p = { x, w: 72, cy, base: cy, g, passed: false, moving, ph: Math.random() * 6.28,
+    amp: moving ? lerp(25, 75, k) * rnd(.8, 1.1) : 0, sp: lerp(1.2, 2.5, k), hit: false };
   pylons.push(p);
   // collectible in the gap
   const r = Math.random();
@@ -440,12 +420,8 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 13;
-setInterval(() => {
-  $('ver').textContent = 'v' + VERSION + ' · son ' + (!soundOn ? 'coupé' : ac ? ac.state : 'en attente') +
-    (navigator.audioSession ? ' (' + navigator.audioSession.type + ')' : '') +
-    ' · vib ' + (hapticsOn ? 'oui' : 'non') + (lastErr ? ' · ' + lastErr : '');
-}, 500);
+const VERSION = 15;
+$('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
   if (!/\.github\.io$/.test(location.hostname)) return;
@@ -527,7 +503,7 @@ const musicLabel = () => $('music').textContent = 'Musique : ' + (musicOn ? 'act
 musicLabel();
 $('music').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); musicLabel(); });
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé'); if (soundOn) sfx.orb(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { togglePause(true); keepAliveOff(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { togglePause(true); } });
 $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
 const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'activées' : 'coupées');
 vibLabel();
@@ -602,13 +578,6 @@ if (lbOn) {
   $('nameForm2').addEventListener('submit', e => { e.preventDefault(); if (setPseudo($('name2').value)) { $('name2').blur(); lbShow(); } });
 }
 
-const silentLabel = () => $('silent').textContent = 'Mode silencieux : ' + (silentPlay ? 'avec son' : 'muet');
-silentLabel();
-$('silent').hidden = !isIOS || !!nativeHaptic;
-$('silent').addEventListener('click', () => {
-  silentPlay = !silentPlay; store.set('silentPlay', silentPlay); silentLabel();
-  setSession(); silentPlay ? keepAliveOn() : keepAliveOff();
-});
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
 
@@ -627,7 +596,7 @@ function update(dt) {
     drone.thrust = .4 + Math.sin(t * 9) * .2;
   }
   if (state === 'play') {
-    speed = Math.min(370, 230 + score * 3.2);
+    speed = flySpeed();
     worldX += speed * d;
     drone.vy = Math.min(drone.vy + 1850 * d, 900);
     drone.y += drone.vy * d;
@@ -638,11 +607,11 @@ function update(dt) {
     if (invuln > 0) invuln -= dt;
 
     nextGap -= speed * d;
-    if (nextGap <= 0) { spawnPylon(W + 20); nextGap = Math.max(235, 290 - score * 1.5); }
+    if (nextGap <= 0) { spawnPylon(W + 20); nextGap = spacing(); }
 
     for (const p of pylons) {
       p.x -= speed * d;
-      if (p.moving) { p.ph += d * 1.8; p.cy = p.base + Math.sin(p.ph) * p.amp; }
+      if (p.moving) { p.ph += d * p.sp; p.cy = p.base + Math.sin(p.ph) * p.amp; }
       const top = p.cy - p.g / 2, bot = p.cy + p.g / 2;
       if (!p.hit && invuln <= 0 && (circleRect(drone.x, drone.y, drone.r - 3, p.x, -50, p.w, top + 50) || circleRect(drone.x, drone.y, drone.r - 3, p.x, bot, p.w, H))) {
         if (shieldOn) { shieldOn = false; invuln = 1.1; p.hit = true; sfx.shield(); buzz(30, 'shield'); burst(drone.x, drone.y, '#58a6ff', 30, 320, .7); floater('Bouclier !', drone.x, drone.y - 40, '#58a6ff'); shake = reduced ? 0 : 8; }
@@ -658,6 +627,10 @@ function update(dt) {
           floater(combo > 1 ? 'Parfait x' + combo + (bonus ? '  +1' : '') : 'Parfait', drone.x + 20, drone.y - 36, '#5cf2c8');
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
+        if (levelOf(score) > level) {
+          level = levelOf(score); sfx.power(); buzz(20, 'perfect');
+          floaters.push({ text: 'Niveau ' + level, x: W / 2, y: H * .3, life: 1.6, col: '#ffd166', big: true });
+        }
       }
     }
     pylons = pylons.filter(p => p.x > -120);
@@ -851,7 +824,11 @@ function draw() {
   for (const p of parts) { cx.globalAlpha = Math.max(0, p.life / p.max); cx.fillStyle = p.col; cx.fillRect(p.x, p.y, p.r, p.r); }
   cx.globalAlpha = 1;
   cx.textAlign = 'center'; cx.font = '700 22px "Chakra Petch", system-ui, sans-serif';
-  for (const f of floaters) { cx.globalAlpha = Math.max(0, f.life); cx.fillStyle = f.col; cx.fillText(f.text, f.x, f.y); }
+  for (const f of floaters) {
+    cx.globalAlpha = Math.max(0, Math.min(1, f.life)); cx.fillStyle = f.col;
+    cx.font = f.big ? '700 44px "Chakra Petch", system-ui, sans-serif' : '700 22px "Chakra Petch", system-ui, sans-serif';
+    cx.fillText(f.text, f.x, f.y);
+  }
   cx.globalAlpha = 1;
   if (slowT > 0) { cx.fillStyle = '#c77dff14'; cx.fillRect(0, 0, W, H); }
   hud();
