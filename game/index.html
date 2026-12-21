@@ -512,7 +512,7 @@ $('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('ha
 // ---------- online leaderboard (Supabase) ----------
 // Fill in LB with the project's URL and its publishable / anon key (both are meant
 // to be public). Until then everything below stays hidden. The database keeps one
-// row per player (best score only) and only accepts writes through submit_score().
+// row per player (best score only) and only accepts writes through skydrift_submit_score().
 const LB = { url: '', key: '' };
 const lbOn = !!(LB.url && LB.key);
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : r & 3 | 8).toString(16); });
@@ -527,11 +527,11 @@ async function lbFetch(path, opt = {}) {
 async function lbSubmit() {
   if (!lbOn || !pseudo || !best) return;
   if (store.get('lbSent', 0) >= best && store.get('lbName', '') === pseudo) return;
-  await lbFetch('rpc/submit_score', { method: 'POST', body: JSON.stringify({ p_id: pid, p_name: pseudo, p_score: best }) });
+  await lbFetch('rpc/skydrift_submit_score', { method: 'POST', body: JSON.stringify({ p_id: pid, p_name: pseudo, p_score: best }) });
   store.set('lbSent', best); store.set('lbName', pseudo);
 }
 async function lbRank() {
-  const res = await lbFetch('scores?select=player_id&score=gt.' + best, { headers: { Prefer: 'count=exact', Range: '0-0' } });
+  const res = await lbFetch('skydrift_scores?select=player_id&score=gt.' + best, { headers: { Prefer: 'count=exact', Range: '0-0' } });
   const total = +(res.headers.get('content-range') || '').split('/')[1];
   return isNaN(total) ? 0 : total + 1;
 }
@@ -553,7 +553,7 @@ async function lbShow() {
   $('lbMsg').textContent = 'Chargement…'; $('lbList').replaceChildren();
   try {
     await lbSubmit().catch(() => {});
-    const rows = await (await lbFetch('scores?select=player_id,name,score&order=score.desc,updated_at.asc&limit=100')).json();
+    const rows = await (await lbFetch('skydrift_scores?select=player_id,name,score&order=score.desc,updated_at.asc&limit=100')).json();
     $('lbList').replaceChildren(...rows.map((row, i) => {
       const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), e = document.createElement('em');
       b.textContent = i + 1; n.textContent = row.name; e.textContent = row.score;
