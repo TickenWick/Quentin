@@ -87,7 +87,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="play">Décoller</button>
   <button class="ghost lbBtn" id="lbOpen" hidden>Classement des joueurs</button>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
-  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button></div>
+  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button><button class="ghost" id="silent" hidden>Mode silencieux : muet</button></div>
 
 </div>
 
@@ -173,13 +173,25 @@ function wavURL(sec, fn) {
   for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(fn(i / rate) * 100);
   return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
-// iOS trick: while an <audio> element plays (here: silence), the page counts as a
-// media player, so the game's sounds aren't cut by silent mode.
-const keepAlive = new Audio(wavURL(1, () => 0));
+// Optional iOS trick ("Mode silencieux : avec son"): while an <audio> element plays
+// (here: silence), the page counts as a media player, so silent mode can't mute it.
+// Downside: iOS then shows it as music in the Dynamic Island and on the lock screen,
+// so it's off by default. Off = no src at all, which removes the "Now Playing" card.
+let silentPlay = store.get('silentPlay', false);
+const silentURL = wavURL(1, () => 0), keepAlive = new Audio();
 keepAlive.loop = true; keepAlive.setAttribute('playsinline', '');
+function keepAliveOn() {
+  if (!keepAlive.getAttribute('src')) keepAlive.src = silentURL;
+  if (keepAlive.paused) keepAlive.play().catch(() => {});
+  try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Skydrift 2027', artist: 'Musique du jeu', artwork: [{ src: 'icon.png', sizes: '180x180', type: 'image/png' }] }); } catch {}
+}
+function keepAliveOff() {
+  if (!keepAlive.getAttribute('src')) return;
+  keepAlive.pause(); keepAlive.removeAttribute('src'); keepAlive.load();
+}
 function unlockAudio() {
   if (!soundOn) return;
-  if (!nativeHaptic && keepAlive.paused && !document.hidden) keepAlive.play().catch(() => {});
+  if (silentPlay && !nativeHaptic && !document.hidden) keepAliveOn();
   const a = audio(); if (!a) return;
   if (!unlocked || a.state !== 'running') {
     try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); unlocked = true; } catch {}
@@ -420,7 +432,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 10;
+const VERSION = 11;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -503,7 +515,7 @@ const musicLabel = () => $('music').textContent = 'Musique : ' + (musicOn ? 'act
 musicLabel();
 $('music').addEventListener('click', () => { musicOn = !musicOn; store.set('music', musicOn); musicLabel(); });
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé'); if (soundOn) sfx.orb(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { togglePause(true); keepAlive.pause(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { togglePause(true); keepAliveOff(); } });
 $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
 const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'activées' : 'coupées');
 vibLabel();
@@ -578,6 +590,13 @@ if (lbOn) {
   $('nameForm2').addEventListener('submit', e => { e.preventDefault(); if (setPseudo($('name2').value)) { $('name2').blur(); lbShow(); } });
 }
 
+const silentLabel = () => $('silent').textContent = 'Mode silencieux : ' + (silentPlay ? 'avec son' : 'muet');
+silentLabel();
+$('silent').hidden = !isIOS || !!nativeHaptic;
+$('silent').addEventListener('click', () => {
+  silentPlay = !silentPlay; store.set('silentPlay', silentPlay); silentLabel();
+  silentPlay ? keepAliveOn() : keepAliveOff();
+});
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
 
