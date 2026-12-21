@@ -116,7 +116,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .skins.rows{grid-template-columns:minmax(0,1fr)}
 .scene{width:100%;height:64px;border-radius:10px;position:relative;overflow:hidden}
 .scene::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:var(--gr)}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 150px);transform:translate(-50%,-20px);opacity:0;max-width:90vw;background:#140b28f0;border:1px solid #ffd16688;color:#ffd166;font-weight:700;font-size:15px;padding:10px 16px;border-radius:14px;box-shadow:0 10px 30px #0008;pointer-events:none;transition:.3s;text-align:center;z-index:5}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 6px);transform:translate(-50%,-20px);opacity:0;max-width:min(66vw,320px);background:#140b28f0;border:1px solid #ffd16688;color:#ffd166;font-weight:700;font-size:14px;line-height:1.25;padding:8px 12px;border-radius:12px;box-shadow:0 10px 30px #0008;pointer-events:none;transition:.3s;text-align:center;z-index:5}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #menu .btns .ghost{font-size:16px;padding:10px 18px;min-height:46px}
 #menu{gap:10px}
@@ -307,7 +307,7 @@ function toast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
 function nextToast() {
   const m = toastQ.shift(); if (!m) { toastBusy = false; return; }
   toastBusy = true; $('toast').textContent = m; $('toast').classList.add('show');
-  setTimeout(() => { $('toast').classList.remove('show'); setTimeout(nextToast, 300); }, 2400);
+  setTimeout(() => { $('toast').classList.remove('show'); setTimeout(nextToast, 250); }, 1900);
 }
 function earn(n) { coins += n; store.set('coins', coins); }
 
@@ -588,7 +588,7 @@ let state = 'menu', t = 0, worldX = 0, shake = 0, flash = 0;
 let level = 1, lastCy = 0;
 let magnetT = 0, miniT = 0, doubleT = 0, turboLeft = 0;
 // special obstacles and bosses
-let mines = [], bullets = [], shots = [], boss = null, bossPending = false, nextBossAt = 25, bossCount = 0, chargeT = 0;
+let enemies = [], mines = [], bullets = [], shots = [], boss = null, bossPending = false, nextBossAt = 25, bossCount = 0, chargeT = 0;
 // day/night cycle during a game: nightK goes from -1 (bright day) to 1 (deep night),
 // 0 = the scenery as designed. A new target is picked at random intervals.
 let nightK = 0, nightTarget = 0, nightNext = 20;
@@ -598,7 +598,7 @@ let drone, pylons, items, parts, floaters, score, orbs, combo, bestCombo, slowT,
 function reset() {
   drone = { x: 0, y: H * .42, vy: 0, rot: 0, thrust: 0, r: 17 };
   pylons = []; items = []; parts = []; floaters = [];
-  mines = []; bullets = []; shots = []; boss = null; bossPending = false; nextBossAt = 25; bossCount = 0; chargeT = 0;
+  enemies = []; mines = []; bullets = []; shots = []; boss = null; bossPending = false; nextBossAt = 25; bossCount = 0; chargeT = 0;
   revived = false; banked = 0; reviveT = 0; nightTarget = 0; nightNext = rnd(15, 30); magnetT = 0; miniT = 0; doubleT = 0; turboLeft = 0;
   score = 0; orbs = 0; combo = 0; bestCombo = 0; slowT = 0; shieldOn = false; invuln = 0;
   speed = 200; nextGap = 0; level = 1; lastCy = 0;
@@ -627,17 +627,28 @@ function spawnPylon(x) {
   lastCy = cy;
   // moving pylons only from 25 points, then more often, wider and faster
   const moving = score >= 25 && Math.random() < lerp(.2, .65, Math.min(1, (score - 25) / 80));
-  const p = { x, w: 72, cy, base: cy, g, passed: false, moving, ph: Math.random() * 6.28,
+  const p = { x, w: 104, cy, base: cy, g, passed: false, moving, ph: Math.random() * 6.28,
     amp: moving ? lerp(25, 75, k) * rnd(.8, 1.1) : 0, sp: lerp(1.2, 2.5, k), hit: false };
   // special pylons: laser gate from 35 points, closing gate from 50
   const sp = Math.random();
   p.lt = Math.random() * 3; p.g0 = g;
   if (score >= 50 && sp < .18) p.close = true;
-  else if (score >= 35 && sp < .38) p.laser = true;
+  else if (score >= 35 && sp < .38) {
+    // laser gate: a laser field closes the top or bottom part of the opening.
+    // It is always on and visible from afar, so you dodge it by flying through the free part.
+    p.laser = true; p.moving = false; p.amp = 0; p.ls = Math.random() < .5 ? -1 : 1;
+    p.g = p.g0 = Math.max(g * 1.3, 210);
+    p.cy = p.base = Math.max(90 + p.g / 2, Math.min(H - GROUND - 90 - p.g / 2, cy));
+  }
   pylons.push(p);
   // floating mine between this pylon and the next, from 15 points
-  if (score >= 15 && Math.random() < lerp(.18, .45, k))
+  if (score >= 12 && Math.random() < lerp(.25, .55, k))
     mines.push({ x: x + p.w / 2 + spacing() / 2, base: rnd(150, H - GROUND - 150), ph: Math.random() * 6.28, r: 14 });
+  // enemies: hunters (fast red drones) from 18 points, seekers (purple eyes that follow you) from 40
+  if (score >= 18 && Math.random() < lerp(.15, .4, k))
+    enemies.push({ kind: 'hunter', x: x + p.w + spacing() * .6, base: rnd(160, H - GROUND - 160), ph: Math.random() * 6.28, r: 14, vx: lerp(70, 150, k) });
+  else if (score >= 40 && Math.random() < lerp(.12, .3, k))
+    enemies.push({ kind: 'seeker', x: x + p.w + spacing() * .5, y: rnd(160, H - GROUND - 160), ph: Math.random() * 6.28, r: 15 });
   // collectible in the gap
   const r = Math.random(), pool = [['shield', .06], ['slow', .05], ['magnet', .06], ['mini', .04], ['double', .04], ['turbo', score >= 10 ? .03 : 0]];
   let acc = 0, type = null;
@@ -665,7 +676,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 21;
+const VERSION = 22;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -719,7 +730,7 @@ function revive() {
   $('revive').classList.add('hide'); $('pause').style.display = 'block';
   // clear the pylons around the drone and give it a safe restart
   pylons = pylons.filter(p => p.x > drone.x + 280 || p.x + p.w < drone.x - 60);
-  mines = mines.filter(m => m.x > drone.x + 280); bullets = []; if (boss) { boss.laser = null; boss.fireT = 2; }
+  mines = mines.filter(m => m.x > drone.x + 280); enemies = enemies.filter(e => e.x > drone.x + 400); bullets = []; if (boss) { boss.laser = null; boss.fireT = 2; }
   items = items.filter(i => !i.p || pylons.includes(i.p));
   nextGap = Math.max(nextGap, 160);
   drone.y = H * .42; drone.vy = -300; drone.rot = 0; drone.thrust = 1;
@@ -995,8 +1006,8 @@ function hurt() {
   }
   gameOver(); return true;
 }
-// laser gate cycle (2.2 s): off, then a 0.35 s warning flicker, then 0.7 s beam
-const laserPhase = p => { const c = p.lt % 2.2; return c > 1.5 ? 'on' : c > 1.15 ? 'warn' : 'off'; };
+// laser gate: the part of the opening (y, height) that the laser field blocks (45 %)
+const laserZone = p => { const h = p.g * .45, top = p.cy - p.g / 2; return p.ls < 0 ? [top, h] : [top + p.g - h, h]; };
 
 // ---------- bosses: every 25 points ----------
 // pylons stop, the mothership arrives, fires at the drone; catch the cyan
@@ -1006,7 +1017,7 @@ function startBoss() {
   const hp = 2 + bossCount;
   boss = { hp, max: hp, x: W + 140, y: H * .4, t: 0, fireT: 2, laserT: 4, laser: null, hitT: 0, lvl: bossCount };
   chargeT = 1.2;
-  floaters.push({ text: 'BOSS !', x: W / 2, y: H * .3, life: 1.8, col: '#ff3b6b', big: true });
+  toast('BOSS ! Attrape les éclairs turquoise pour lui tirer dessus');
   sfx.shield(); buzz(40, 'crash');
 }
 function bossDefeated() {
@@ -1014,8 +1025,7 @@ function bossDefeated() {
   sfx.crash(); buzz([30, 20, 60], 'crash'); shake = reduced ? 0 : 14; flash = .7;
   const n = doubleT > 0 ? 20 : 10;
   score += 5; orbs += n; stat('orbs', n); stat('bosses', 1); dailyHit('orbs', n); dailyHit('score', score);
-  floaters.push({ text: 'Boss vaincu !', x: W / 2, y: H * .3, life: 2, col: '#ffd166', big: true });
-  floater('+5 points  +' + n + ' orbes', W / 2, H * .3 + 44, '#ffd166');
+  toast('Boss vaincu !  +5 points  +' + n + ' orbes');
   boss = null; bullets = []; shots = []; nextBossAt = score + 25; nextGap = 260;
   items = items.filter(i => i.type !== 'charge');
 }
@@ -1102,7 +1112,7 @@ function update(dt) {
       const opts = [1, 0, -.8].filter(v => v !== nightTarget);
       nightTarget = opts[Math.floor(Math.random() * opts.length)];
       nightNext = rnd(18, 40);
-      floaters.push({ text: nightTarget > 0 ? 'La nuit tombe…' : nightTarget < 0 ? 'Le jour se lève' : 'Crépuscule', x: W / 2, y: H * .2, life: 1.8, col: '#fff6ee', big: true });
+      toast(nightTarget > 0 ? 'La nuit tombe…' : nightTarget < 0 ? 'Le jour se lève' : 'Crépuscule');
     }
     if (magnetT > 0) magnetT -= dt;
     if (miniT > 0) miniT -= dt;
@@ -1128,7 +1138,7 @@ function update(dt) {
         if (shieldOn) p.hit = true;
         if (hurt()) return;
       }
-      if (p.laser && laserPhase(p) === 'on' && Math.abs(drone.x - (p.x + p.w / 2)) < 5 + drone.r && drone.y > top && drone.y < bot && hurt()) return;
+      if (p.laser) { const [ly, lh] = laserZone(p); if (!p.hit && circleRect(drone.x, drone.y, drone.r - 3, p.x, ly, p.w, lh)) { if (shieldOn) p.hit = true; if (hurt()) return; } }
       if (!p.passed && p.x + p.w < drone.x) {
         p.passed = true; score++;
         if (turboLeft > 0 && --turboLeft === 0) { invuln = .8; floater('Fin du turbo', drone.x + 30, drone.y - 40, '#ff9f1c'); }
@@ -1142,10 +1152,10 @@ function update(dt) {
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
         dailyHit('score', score);
-        if (!boss && !bossPending && score >= nextBossAt) { bossPending = true; floater('Un boss approche…', W / 2, H * .22, '#ff3b6b'); }
+        if (!boss && !bossPending && score >= nextBossAt) { bossPending = true; toast('Un boss approche…'); }
         if (levelOf(score) > level) {
           level = levelOf(score); stat('maxLevel', level, true); dailyHit('level', level); sfx.power(); buzz(20, 'perfect');
-          floaters.push({ text: 'Niveau ' + level, x: W / 2, y: H * .3, life: 1.6, col: '#ffd166', big: true });
+          toast('Niveau ' + level);
         }
       }
     }
@@ -1158,6 +1168,16 @@ function update(dt) {
       }
     }
     mines = mines.filter(m => !m.dead && m.x > -40);
+    for (const e of enemies) {
+      e.ph += d * 2.4;
+      if (e.kind === 'hunter') { e.x -= (speed + e.vx) * d; e.y = e.base + Math.sin(e.ph) * 55; }
+      else { e.x -= speed * d; if (e.x > drone.x - 20) e.y += Math.max(-75 * d, Math.min(75 * d, drone.y - e.y)); }
+      if (!e.dead && (e.x - drone.x) ** 2 + (e.y - drone.y) ** 2 < (e.r + drone.r - 4) ** 2) {
+        e.dead = true; burst(e.x, e.y, e.kind === 'hunter' ? '#ff6f59' : '#c77dff', 24, 300, .7);
+        if (hurt()) return;
+      }
+    }
+    enemies = enemies.filter(e => !e.dead && e.x > -40);
 
     for (const it of items) {
       if (it.p) { it.x = it.p.x + it.p.w / 2; it.y = it.p.cy; } else it.x -= speed * d;
@@ -1307,12 +1327,16 @@ function pylon(p) {
   }
   // laser gate: a vertical beam across the opening (warning flicker first)
   if (p.laser) {
-    const ph = laserPhase(p), lx = x + w / 2;
-    if (ph === 'warn' && Math.floor(t * 20) % 2) { cx.fillStyle = '#ff3b6b88'; cx.fillRect(lx - 1, top, 2, p.g); }
-    if (ph === 'on') {
-      cx.shadowColor = '#ff3b6b'; cx.shadowBlur = 20; cx.fillStyle = '#ff3b6b'; cx.fillRect(lx - 5, top, 10, p.g);
-      cx.fillStyle = '#ffe0e8'; cx.fillRect(lx - 2, top, 4, p.g); cx.shadowBlur = 0;
+    const [ly, lh] = laserZone(p);
+    cx.fillStyle = '#ff3b6b33'; cx.fillRect(x, ly, w, lh);
+    cx.shadowColor = '#ff3b6b'; cx.shadowBlur = 16;
+    for (let yy = ly + 6, i = 0; yy < ly + lh - 2; yy += 12, i++) {
+      cx.globalAlpha = .65 + .35 * Math.sin(t * 10 + i);
+      cx.fillStyle = '#ff3b6b'; cx.fillRect(x, yy - 2, w, 4); cx.fillStyle = '#ffe0e8'; cx.fillRect(x, yy - .75, w, 1.5);
     }
+    cx.globalAlpha = 1; cx.shadowBlur = 0;
+    // bright edge on the free side
+    cx.fillStyle = '#ff3b6b'; cx.fillRect(x - 4, p.ls < 0 ? ly + lh - 3 : ly, w + 8, 3);
   }
   // energy field shimmer at the gap
   cx.globalAlpha = .07 + .04 * Math.sin(t * 8 + p.ph);
@@ -1397,29 +1421,61 @@ function droneSprite() {
 }
 function hud() {
   if (state !== 'play' && state !== 'paused' && state !== 'over') return;
-  const sTop = safeTop;
+  const sTop = safeTop, top = sTop + 10;
+  // info strip ABOVE the score, so nothing covers the play area
+  let y = top;
+  if (boss) {
+    const bw = 150, bx = W / 2 - bw / 2;
+    cx.textAlign = 'center'; cx.fillStyle = '#ff3b6b'; cx.font = '700 13px "Chakra Petch", system-ui, sans-serif';
+    cx.fillText('BOSS ' + boss.lvl, W / 2, y + 10);
+    cx.fillStyle = '#0008'; cx.fillRect(bx, y + 15, bw, 6);
+    cx.fillStyle = '#ff3b6b'; cx.fillRect(bx, y + 15, bw * boss.hp / boss.max, 6);
+    y += 26;
+  }
+  // active bonuses: small timer bars side by side (turbo = one block per pylon left)
+  const active = [[slowT, 'slow'], [magnetT, 'magnet'], [miniT, 'mini'], [doubleT, 'double']].filter(([v]) => v > 0);
+  const n = active.length + (turboLeft > 0 ? 1 : 0);
+  if (n) {
+    const w = 34, gap = 6; let x = W / 2 - (n * w + (n - 1) * gap) / 2;
+    for (const [v, id] of active) {
+      cx.fillStyle = '#0008'; cx.fillRect(x, y, w, 5);
+      cx.fillStyle = U[id].col; cx.fillRect(x, y, w * Math.min(1, v / upVal(id)), 5); x += w + gap;
+    }
+    if (turboLeft > 0) for (let i = 0; i < turboLeft; i++) { cx.fillStyle = '#ff9f1c'; cx.fillRect(x + i * (w / turboLeft), y, w / turboLeft - 2, 5); }
+  }
+  // score
   cx.textAlign = 'center';
-  cx.font = '700 64px "Chakra Petch", system-ui, sans-serif';
-  cx.fillStyle = '#0006'; cx.fillText(score, W / 2, 96 + sTop + 4);
-  cx.fillStyle = '#fff6ee'; cx.fillText(score, W / 2, 96 + sTop);
+  cx.font = '700 60px "Chakra Petch", system-ui, sans-serif';
+  const sy = sTop + 100;
+  cx.fillStyle = '#0006'; cx.fillText(score, W / 2, sy + 4);
+  cx.fillStyle = '#fff6ee'; cx.fillText(score, W / 2, sy);
+  // orbs, top left
   cx.font = '700 18px "Chakra Petch", system-ui, sans-serif';
   cx.textAlign = 'left'; cx.fillStyle = '#ffd166';
   cx.beginPath(); cx.arc(28, 40 + sTop, 7, 0, 6.283); cx.fill();
   cx.fillText(orbs, 42, 46 + sTop);
-  let by = 116 + sTop;
-  for (const [v, id] of [[slowT, 'slow'], [magnetT, 'magnet'], [miniT, 'mini'], [doubleT, 'double']]) if (v > 0) {
-    cx.fillStyle = '#0006'; cx.fillRect(W / 2 - 60, by, 120, 5);
-    cx.fillStyle = U[id].col; cx.fillRect(W / 2 - 60, by, 120 * Math.min(1, v / upVal(id)), 5); by += 9;
+}
+function enemy(e) {
+  cx.save(); cx.translate(e.x, e.y);
+  if (e.kind === 'hunter') {
+    // red arrow-shaped drone flying towards the player
+    cx.rotate(Math.cos(e.ph) * .25);
+    cx.shadowColor = '#ff6f59'; cx.shadowBlur = 12;
+    cx.fillStyle = '#3a1020'; cx.beginPath(); cx.moveTo(-18, 0); cx.lineTo(12, -12); cx.lineTo(6, 0); cx.lineTo(12, 12); cx.closePath(); cx.fill();
+    cx.strokeStyle = '#ff6f59'; cx.lineWidth = 2; cx.stroke();
+    cx.fillStyle = '#ff6f59'; cx.beginPath(); cx.arc(-4, 0, 3.5, 0, 6.283); cx.fill();
+    cx.shadowBlur = 0; cx.fillStyle = '#ffb36b'; cx.fillRect(12, -2, 6 + Math.random() * 6, 4);
+  } else {
+    // purple eye that follows the drone's height
+    cx.shadowColor = '#c77dff'; cx.shadowBlur = 14 + 6 * Math.sin(t * 5 + e.ph);
+    cx.fillStyle = '#24113d'; cx.beginPath(); cx.arc(0, 0, e.r, 0, 6.283); cx.fill();
+    cx.strokeStyle = '#c77dff'; cx.lineWidth = 3; cx.stroke(); cx.shadowBlur = 0;
+    const a = Math.atan2(drone.y - e.y, drone.x - e.x);
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(Math.cos(a) * 5, Math.sin(a) * 5, 6, 0, 6.283); cx.fill();
+    cx.fillStyle = '#c77dff'; cx.beginPath(); cx.arc(Math.cos(a) * 7, Math.sin(a) * 7, 3, 0, 6.283); cx.fill();
+    for (let i = 0; i < 6; i++) { const b = t * 2 + i * 1.047; cx.fillRect(Math.cos(b) * (e.r + 5) - 2, Math.sin(b) * (e.r + 5) - 2, 4, 4); }
   }
-  if (boss) {
-    const bw = 200, bx = W / 2 - bw / 2;
-    cx.textAlign = 'center'; cx.fillStyle = '#ff3b6b'; cx.font = '700 15px "Chakra Petch", system-ui, sans-serif';
-    cx.fillText('BOSS ' + boss.lvl + '  ·  attrape les éclairs pour tirer', W / 2, by + 16);
-    cx.fillStyle = '#0008'; cx.fillRect(bx, by + 24, bw, 8);
-    cx.fillStyle = '#ff3b6b'; cx.fillRect(bx, by + 24, bw * boss.hp / boss.max, 8);
-    by += 40; cx.font = '700 18px "Chakra Petch", system-ui, sans-serif';
-  }
-  if (turboLeft > 0) { cx.textAlign = 'center'; cx.fillStyle = '#ff9f1c'; cx.fillText('TURBO · ' + turboLeft, W / 2, by + 14); }
+  cx.restore();
 }
 function mine(m) {
   cx.save(); cx.translate(m.x, m.y); cx.rotate(t * 1.2 + m.ph);
@@ -1468,6 +1524,7 @@ function draw() {
   for (const p of pylons) pylon(p);
   for (const i of items) item(i);
   for (const m of mines) mine(m);
+  for (const e of enemies) enemy(e);
   if (boss) drawBoss();
   for (const bl of bullets) { cx.shadowColor = '#ff3b6b'; cx.shadowBlur = 14; cx.fillStyle = '#ff3b6b'; cx.beginPath(); cx.arc(bl.x, bl.y, bl.r, 0, 6.283); cx.fill(); cx.fillStyle = '#ffe0e8'; cx.beginPath(); cx.arc(bl.x, bl.y, bl.r * .45, 0, 6.283); cx.fill(); }
   for (const sh of shots) { cx.shadowColor = '#5cf2c8'; cx.shadowBlur = 14; cx.fillStyle = '#5cf2c8'; cx.fillRect(sh.x - 10, sh.y - 3, 20, 6); }
