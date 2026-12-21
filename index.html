@@ -20,20 +20,21 @@
   --chip:light-dark(#fff3b8,#2c2846);--giv:light-dark(#6b6680,#a9a3c4);--rev:light-dark(#1f7fb0,#8fd6ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-.wrap{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:8px}
+.wrap{position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100%);max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:8px;
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.wrap>*{flex:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.top h1{font-size:clamp(18px,5vw,30px)}
 h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-space:nowrap}
 .sub{margin:2px 0 0;font-weight:800;font-size:clamp(13px,3.4vw,15px)}
 .stats{display:flex;gap:6px;flex:none}
 .stat{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:3px 8px;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:3px 3px 0 var(--line)}
-.bar{display:flex;gap:8px;align-items:start;margin-bottom:10px}
-.new{flex:none;border:2px solid var(--line);background:var(--pink);color:#fff;border-radius:10px;padding:0 14px;min-height:44px;font-weight:900;box-shadow:3px 3px 0 var(--line)}
+.new{flex:none;border:2px solid var(--line);background:var(--pink);color:#fff;border-radius:10px;padding:0 12px;min-height:38px;font-weight:900;box-shadow:3px 3px 0 var(--line)}
 .new:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
-#optsum{flex:1;align-self:center;font-weight:800;font-size:15px}
 .set{display:grid;gap:10px;padding:4px 12px 12px}
 .set h3{margin:0 0 4px;font-size:14px;font-weight:900}
 .seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper)}
@@ -45,12 +46,14 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .era{border:2px solid var(--line);background:var(--paper);border-radius:99px;padding:5px 12px;min-height:38px;font-weight:800;font-size:14px}
 .era[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .lvl-note{font-size:13px;margin:4px 0 0;opacity:.8}
-.cb{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;background:var(--ink);color:var(--bg);border-radius:12px;min-height:56px;margin-bottom:10px;box-shadow:0 4px 0 var(--bg)}
+.cb{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:stretch;background:var(--ink);color:var(--bg);border-radius:12px;min-height:52px}
 .cb button{background:none;border:0;color:inherit;font-size:24px;font-weight:900}
 #clue{display:flex;align-items:center;gap:8px;text-align:left;font-size:16px;font-weight:800;padding:6px 2px;line-height:1.25}
 .dir{flex:none;background:var(--pink);color:#fff;border-radius:8px;width:30px;height:30px;display:grid;place-items:center;font-weight:900;font-size:18px}
 .tag{flex:none;margin-left:auto;font-size:13px;border:1.5px solid currentColor;border-radius:99px;padding:1px 7px;opacity:.85}
-.board{background:var(--paper);border:3px solid var(--line);border-radius:14px;box-shadow:6px 6px 0 var(--line);padding:8px;display:grid;place-items:center}
+.wrap>.board{flex:1;min-height:0}
+.board{position:relative;overflow:auto;-webkit-overflow-scrolling:touch;background:var(--paper);border:3px solid var(--line);border-radius:14px;padding:6px;display:flex}
+.board .g{margin:auto}
 .g{position:relative;display:grid;grid-template-columns:repeat(var(--w),var(--cs));grid-auto-rows:var(--cs);-webkit-user-select:none;user-select:none;touch-action:manipulation;background:var(--line);gap:1px;border:1px solid var(--line)}
 .c{position:relative;background:var(--paper);cursor:pointer}
 .L{display:grid;place-items:center;font:900 calc(var(--cs)*.56)/1 Nunito,system-ui,sans-serif;color:var(--ink)}
@@ -71,10 +74,21 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .L.cur .ar{color:#fff}
 .g.done .L{background:light-dark(#c6f6c6,#25523a);color:var(--ink)}
 #kbd{position:absolute;opacity:0;caret-color:transparent;color:transparent;background:transparent;border:0;padding:0;margin:0;font-size:16px;pointer-events:none;z-index:0}
-.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
-.tools button{border:2px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;font-weight:800;font-size:15px;padding:4px}
+.wrap{--tt:0}
+.aide{flex:none;border:2px solid var(--line);background:var(--paper);border-radius:10px;padding:0 14px;min-height:38px;font-weight:900;box-shadow:3px 3px 0 var(--line)}
+.aide[aria-expanded=true]{background:var(--ink);color:var(--bg)}
+.tools{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 46px);z-index:8;width:min(300px,calc(100% - 24px));display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;background:var(--bg);border:3px solid var(--line);border-radius:14px;box-shadow:5px 5px 0 var(--line)}
+.tools[hidden]{display:none}
+.tools button{border:2px solid var(--line);background:var(--paper);border-radius:10px;min-height:40px;font-weight:800;font-size:15px;padding:4px}
 .tools button:disabled{opacity:.4;cursor:default}
-.note{font-size:13px;opacity:.8;margin:10px 0 0}
+.tip{font-size:14px;margin:0;opacity:.85}
+.kb{display:grid;gap:5px;-webkit-user-select:none;user-select:none}
+.kr{display:flex;gap:4px;justify-content:center}
+.kb button{flex:1;max-width:46px;height:40px;border:0;border-radius:8px;background:var(--paper);box-shadow:0 2px 0 var(--line);font-weight:900;font-size:19px;padding:0}
+.kb button:active{background:var(--ink);color:var(--bg)}
+.kb .wide{max-width:none;flex:1.6;font-size:16px}
+body.native .kb{display:none}
+@media (hover:hover) and (pointer:fine){.kb{display:none}}
 #menu{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;display:none;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #menu.show{display:block}
 .mc{max-width:520px;margin:0 auto;display:grid;gap:14px}
@@ -99,17 +113,10 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 <body>
 <div class="wrap">
 <header class="top">
-  <div>
-    <h1>Mots fléchés</h1>
-    <p class="sub">L'argot des 90s à aujourd'hui</p>
-  </div>
+  <button class="new" id="new">Menu</button>
   <div class="stats"><span class="stat" id="tm">0:00</span><span class="stat" id="pg">0/0</span></div>
+  <button class="aide" id="aide" aria-expanded="false" aria-controls="tools">Aide</button>
 </header>
-
-<div class="bar">
-  <button class="new" id="new">Nouvelle partie</button>
-  <span id="optsum"></span>
-</div>
 
 <div class="cb">
   <button id="prev" aria-label="Définition précédente">‹</button>
@@ -121,13 +128,13 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
   <div class="g" id="g" role="grid" aria-label="Grille de mots fléchés"></div>
 </div>
 
-<div class="tools">
+<div class="tools" id="tools" hidden>
   <button id="chk">Vérifier</button>
   <button id="hint">Indice</button>
   <button id="rword">Mot</button>
   <button id="rall">Solution</button>
 </div>
-<p class="note">Touche une case pour écrire avec le clavier du téléphone, ou une définition pour aller à son mot. Touche deux fois une case pour changer de sens. Ta partie est gardée sur cet appareil.</p>
+<div class="kb" id="kb"></div>
 </div>
 
 <div id="menu" role="dialog" aria-modal="true" aria-labelledby="menu-t">
@@ -148,6 +155,11 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
           <button id="lv-d" data-l="d">Difficile</button>
         </div>
         <p class="lvl-note" id="lvnote"></p></div>
+      <div><h3>Clavier</h3>
+        <div class="seg" id="kbs">
+          <button id="kb-i" data-kb="i">Intégré<small>grille toujours visible</small></button>
+          <button id="kb-n" data-kb="n">Du téléphone<small>la grille défile</small></button>
+        </div></div>
       <div><h3>Époques</h3>
         <div class="eras" id="eras">
           <button class="era" id="era-9" data-e="9">90s</button>
@@ -157,6 +169,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
         </div></div>
     </div>
     <button class="play" id="play">Jouer</button>
+    <p class="tip">Touche une case pour écrire, une définition pour aller à son mot, et deux fois une case pour changer de sens. Ta partie est gardée sur cet appareil.</p>
     <button class="resume" id="resume">Reprendre ma partie</button>
   </div>
 </div>
@@ -603,8 +616,8 @@ const rc = k => k.split(',').map(Number);
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const PREF = 'motsfleches-modernes:prefs';
-let M = {size:'m', level:'m', eras:['9','0','1','2']};
-try { const x = JSON.parse(localStorage.getItem(PREF)); if (x && SIZES[x.size] && LEVELS[x.level] && x.eras?.length) M = x; } catch (e) {}
+let M = {size:'m', level:'m', eras:['9','0','1','2'], kb:'i'};
+try { const x = JSON.parse(localStorage.getItem(PREF)); if (x && SIZES[x.size] && LEVELS[x.level] && x.eras?.length) M = {...M, ...x}; } catch (e) {}
 
 function newGame() {
   const {size, level, eras} = M;
@@ -666,11 +679,12 @@ function buildGrid() {
 function sizeGrid() {
   if (!S) return;
   const {W, H} = S.puz;
-  const avail = $('board').clientWidth - 22;
-  const wide = innerWidth >= 700;
-  let cs = Math.floor((avail - (W + 1)) / W);
-  if (wide) cs = Math.min(cs, Math.floor((innerHeight - 240) / H));
-  cs = Math.max(26, Math.min(cs, 78));
+  const b = $('board');
+  const wFit = Math.floor((b.clientWidth - 14 - (W + 1)) / W);
+  const hFit = Math.floor((b.clientHeight - 14 - (H + 1)) / H);
+  // la grille entière tient dans la place libre ; avec le clavier du téléphone elle défile plutôt que de passer sous 34 px
+  let cs = Math.max(Math.min(wFit, hFit), Math.min(wFit, M.kb === 'n' ? 34 : 24));
+  cs = Math.max(24, Math.min(cs, 78));
   const g = $('g');
   g.style.setProperty('--cs', cs + 'px');
   const cf = Math.max(7.5, Math.min(13, cs * .175));
@@ -678,6 +692,18 @@ function sizeGrid() {
   g.style.setProperty('--lc1', Math.max(1, Math.floor((cs - 4) / (cf * 1.08))));
   g.style.setProperty('--lc2', Math.max(1, Math.floor((cs / 2 - 3) / (cf * 1.08))));
   placeKbd();
+  showSel();
+}
+
+/* garde la case active visible quand la grille défile */
+function showSel() {
+  const b = $('board'), g = $('g'), el = els[K(S.sel.r, S.sel.c)];
+  if (!el) return;
+  const top = g.offsetTop + el.offsetTop, left = g.offsetLeft + el.offsetLeft, m = 6;
+  if (top - m < b.scrollTop) b.scrollTop = top - m;
+  else if (top + el.offsetHeight + m > b.scrollTop + b.clientHeight) b.scrollTop = top + el.offsetHeight + m - b.clientHeight;
+  if (left - m < b.scrollLeft) b.scrollLeft = left - m;
+  else if (left + el.offsetWidth + m > b.scrollLeft + b.clientWidth) b.scrollLeft = left + el.offsetWidth + m - b.clientWidth;
 }
 
 function paint() {
@@ -700,9 +726,9 @@ function paint() {
   let ok = 0;
   for (const x of S.puz.words) if (cellsOf(x).every(k => S.ent[k] === sol[k])) ok++;
   $('pg').textContent = `${ok}/${S.puz.words.length}`;
-  $('optsum').textContent = `${SIZES[S.size].l} · ${LEVELS[S.level].l}`;
   $('chk').disabled = LEVELS[S.level].auto;
   placeKbd();
+  showSel();
   drawTime();
 }
 
@@ -732,10 +758,23 @@ function resetKbd() {
   try { kbd.setSelectionRange(2, 2); } catch (e) {}
 }
 function focusKbd() {
+  if (M.kb !== 'n') return;
   const kbd = $('kbd');
   placeKbd(); resetKbd();
   kbd.focus({preventScroll: true});
-  els[K(S.sel.r, S.sel.c)]?.scrollIntoView?.({block: 'nearest'});
+}
+function navKey(e, fromInput) {
+  const k = e.key;
+  if (k === 'ArrowLeft') move(0, -1);
+  else if (k === 'ArrowRight') move(0, 1);
+  else if (k === 'ArrowUp') move(-1, 0);
+  else if (k === 'ArrowDown') move(1, 0);
+  else if (k === 'Tab' || k === 'Enter') stepWord(e.shiftKey ? -1 : 1);
+  else if (k === ' ') toggleDir();
+  else if (!fromInput && (k === 'Backspace' || k === 'Delete')) back();
+  else if (!fromInput && /^[a-zA-Z\u00C0-\u00FF]$/.test(k)) { const ch = norm(k); if (!ch) return; type(ch); }
+  else return;
+  e.preventDefault();
 }
 function bindKbd() {
   const kbd = $('kbd');
@@ -747,14 +786,9 @@ function bindKbd() {
     resetKbd();
   });
   kbd.addEventListener('keydown', e => {
-    const k = e.key;
-    if (k === 'ArrowLeft') { e.preventDefault(); move(0, -1); }
-    else if (k === 'ArrowRight') { e.preventDefault(); move(0, 1); }
-    else if (k === 'ArrowUp') { e.preventDefault(); move(-1, 0); }
-    else if (k === 'ArrowDown') { e.preventDefault(); move(1, 0); }
-    else if (k === 'Tab' || k === 'Enter') { e.preventDefault(); stepWord(e.shiftKey ? -1 : 1); }
-    else if (k === ' ') { e.preventDefault(); toggleDir(); }
-    else if ((k === 'Backspace' || k === 'Delete') && kbd.value === SENT && kbd.selectionStart === 0) { e.preventDefault(); back(); }
+    e.stopPropagation();
+    if ((e.key === 'Backspace' || e.key === 'Delete') && kbd.value === SENT && kbd.selectionStart === 0) { e.preventDefault(); back(); return; }
+    navKey(e, true);
   });
 }
 
@@ -866,6 +900,8 @@ function paintMenu() {
   $('sz').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === M.size));
   $('lv').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === M.level));
   $('eras').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', M.eras.includes(b.dataset.e)));
+  $('kbs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kb === M.kb));
+  document.body.classList.toggle('native', M.kb === 'n');
   $('lvnote').textContent = LEVELS[M.level].note;
   $('resume').hidden = !S || S.done;
   try { localStorage.setItem(PREF, JSON.stringify(M)); } catch (e) {}
@@ -878,12 +914,35 @@ function openMenu() {
   $('menu').scrollTop = 0;
 }
 const menuOpen = () => $('menu').classList.contains('show');
+const setAide = on => { $('tools').hidden = !on; $('aide').setAttribute('aria-expanded', on); };
+$('aide').addEventListener('click', e => { e.stopPropagation(); setAide($('tools').hidden); });
+$('tools').addEventListener('click', e => { if (e.target.closest('button') && e.target.id !== 'rall') setAide(false); });
+document.addEventListener('click', e => { if (!e.target.closest('#tools,#aide')) setAide(false); });
+{
+  const rows = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
+  $('kb').innerHTML = rows.map((r, i) => `<div class="kr">${[...r].map(ch => `<button data-ch="${ch}">${ch}</button>`).join('')}${i === 2 ? '<button class="wide" data-ch="BK" aria-label="Effacer">⌫</button>' : ''}</div>`).join('');
+  $('kb').addEventListener('click', e => {
+    const b = e.target.closest('button[data-ch]'); if (!b || !S) return;
+    b.dataset.ch === 'BK' ? back() : type(b.dataset.ch);
+  });
+}
+addEventListener('keydown', e => {
+  if (!S || menuOpen() || $('win').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.activeElement?.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+  navKey(e, false);
+});
+{
+  const vv = window.visualViewport, wrap = document.querySelector('.wrap');
+  const fit = () => { if (!vv) return; wrap.style.setProperty('--vh', vv.height + 'px'); wrap.style.setProperty('--vt', vv.offsetTop + 'px'); };
+  vv?.addEventListener('resize', fit); vv?.addEventListener('scroll', fit); fit();
+}
 $('new').addEventListener('click', openMenu);
 $('win-new').addEventListener('click', openMenu);
-$('play').addEventListener('click', () => { $('menu').classList.remove('show'); newGame(); });
-$('resume').addEventListener('click', () => { $('menu').classList.remove('show'); sizeGrid(); });
+$('play').addEventListener('click', () => { $('menu').classList.remove('show'); newGame(); focusKbd(); });
+$('resume').addEventListener('click', () => { $('menu').classList.remove('show'); sizeGrid(); focusKbd(); });
 $('sz').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { M.size = b.dataset.s; paintMenu(); } });
 $('lv').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { M.level = b.dataset.l; paintMenu(); } });
+$('kbs').addEventListener('click', e => { const b = e.target.closest('button[data-kb]'); if (b) { M.kb = b.dataset.kb; paintMenu(); } });
 $('eras').addEventListener('click', e => {
   const b = e.target.closest('button[data-e]'); if (!b) return;
   const x = b.dataset.e;
@@ -921,7 +980,7 @@ $('rword').addEventListener('click', () => {
     if (S.done) return;
     if (!armed) { armed = 1; $('rall').textContent = 'Sûr ?'; tmr = setTimeout(() => { armed = 0; $('rall').textContent = 'Solution'; }, 3000); return; }
     clearTimeout(tmr); armed = 0; $('rall').textContent = 'Solution';
-    reveal(Object.keys(sol));
+    reveal(Object.keys(sol)); setAide(false);
     paint(); save(); checkWin();
   });
 }

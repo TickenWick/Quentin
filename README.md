@@ -8,7 +8,7 @@ Les grilles sont générées automatiquement. Tout tient dans `index.html` : ouv
 - Menu de départ pour choisir taille, niveau et époques (et reprendre la partie en cours)
 - Niveau : facile (mots connus, erreurs signalées en direct), moyen, difficile (mots pointus en priorité) ; aucune lettre n'est jamais pré-remplie
 - Filtre par époque (90s, 2000s, 2010s, 2020s)
-- Saisie avec le clavier natif du téléphone (ou de l'ordinateur)
+- Clavier au choix : intégré (grille entière toujours visible) ou celui du téléphone (la grille se place au-dessus et défile) ; clavier physique accepté sur ordinateur
 - Vérifier, indice, révéler un mot, solution, chrono ; partie sauvegardée dans le navigateur
 
 Pour ajouter des mots : une ligne `Réponse|Définition|Époque` dans la constante `RAW` (époque : 9, 0, 1 ou 2).
