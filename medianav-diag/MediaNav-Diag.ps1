@@ -1,6 +1,7 @@
 ﻿# Diagnostic Media Nav par le port série. Ne répare rien et n'écrit rien sur l'eMMC.
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
-param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot)
+param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
+      [switch]$TestP2, [int]$Duree = 120)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -130,19 +131,23 @@ function ArreterUBoot {
 }
 
 # Démarrage temporaire sur p2 : aucun saveenv, rien n'est enregistré
-function DemarrerP2 {
+function DemarrerP2([string]$racine = '/dev/mmcblk0p2 rootwait ro init=/bin/sh') {
     $serie.Write([string][char]3)
     [void](AttendreInvite 2)
     Taper 'printenv'          # lecture seule : montre quel système est choisi au démarrage
     Vider
     $script:env_uboot = $script:tampon
-    foreach ($c in 'setenv mmcroot "/dev/mmcblk0p2 rootwait ro init=/bin/sh"', 'mmc dev ${mmcdev}', 'mmc rescan',
+    Taper 'fatls mmc ${mmcdev}:${mmcpart}'
+    Vider
+    $script:env_uboot += $script:tampon
+    foreach ($c in "setenv mmcroot `"$racine`"", 'mmc dev ${mmcdev}', 'mmc rescan',
                    'run loadimage', 'setenv zImagesize ${filesize}', 'run loadkeybin', 'run loadfdt',
                    'run memargs', 'run pstoreargs', 'run mmcargs') {
         Taper $c
         if (-not (AttendreInvite 30)) { throw "U-Boot ne répond plus après : $c" }
     }
     Taper 'bootz 0x12000000 - 0x18000000'
+    if ($TestP2) { return }
     $fin = (Get-Date).AddSeconds(90)
     while ((Get-Date) -lt $fin) {
         if (AttendreInvite 4) { throw "U-Boot a refusé de démarrer p2 : $($script:tampon.Trim())" }
@@ -156,7 +161,8 @@ $script:env_uboot = ''
 $serie = $null
 $code = 1
 try {
-    Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan
+    if ($TestP2) { Write-Host '=== Test de démarrage sur p2 (temporaire) ===' -ForegroundColor Cyan }
+    else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
     $source = Join-Path $PSScriptRoot 'mnd.sh'
     if (-not (Test-Path $source)) { throw 'mnd.sh doit être dans le même dossier que ce programme (extraire tout le ZIP).' }
     $texte = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
@@ -182,6 +188,31 @@ try {
     try { $serie.DtrEnable = $true; $serie.RtsEnable = $true } catch { }
     Write-Host "Recherche de l'autoradio..."
     $serie.Write([string][char]3)
+    if ($TestP2) {
+        if (-not (AttendreInvite 2)) {
+            Write-Host ''
+            Write-Host ">>> Retire toute clé USB, coupe l'alimentation de l'autoradio 5 secondes, puis rallume-le. <<<" -ForegroundColor Yellow
+            ArreterUBoot
+        }
+        Write-Host "Démarrage normal sur p2. REGARDE L'ÉCRAN DE L'AUTORADIO." -ForegroundColor Yellow
+        DemarrerP2 '/dev/mmcblk0p2 rootwait ro'
+        $fin = (Get-Date).AddSeconds($Duree)
+        while ((Get-Date) -lt $fin) {
+            $reste = [int]($fin - (Get-Date)).TotalSeconds
+            Write-Progress -Activity 'Enregistrement du démarrage' -Status "$reste secondes"
+            for ($k = 0; $k -lt 50; $k++) { [void](Lire); Start-Sleep -Milliseconds 20 }
+            if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
+        }
+        Write-Progress -Activity 'Enregistrement du démarrage' -Completed
+        $fichier = Join-Path $Dossier ('test-p2-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
+        [IO.File]::WriteAllText($fichier, $journal.ToString())
+        if ($journal.ToString() -notmatch 'root=/dev/mmcblk0p2') { Write-Host "Attention : démarrage sur p2 non confirmé." -ForegroundColor Red }
+        Write-Host "TERMINÉ. Envoie ce fichier : $fichier" -ForegroundColor Cyan
+        Write-Host "Dis aussi ce que montre l'écran de l'autoradio (photo si possible)."
+        if ($env:OS -eq 'Windows_NT') { Start-Process explorer.exe "/select,`"$fichier`"" }
+        $code = 0
+        return
+    }
     if (AttendreInvite 2) {
         DemarrerP2
     } elseif (-not (ShellPret)) {

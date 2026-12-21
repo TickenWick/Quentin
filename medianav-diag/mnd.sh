@@ -180,6 +180,7 @@ chkbin() {
   [ -s "$M$R" ] || { bad "$2 : $b est vide"; return; }
   [ -x "$M$R" ] || bad "$2 : $b n'est pas executable"
   if iself "$M$R"; then
+    have chroot || { info "$2 : $b present, bibliotheques non verifiables ici"; return; }
     libs "$R" > "$W.libs"
     if [ -s "$W.libs" ]; then
       bad "$2 : $b ne peut pas demarrer :"
@@ -258,6 +259,7 @@ services() {
 dbus() {
   echo "== D-Bus"
   rp /var/run; r=$?
+  [ -L "$M/var" ] && r=0 && R=/run && info "/var est sur une autre partition"
   case $R in
     /run) [ $r -eq 0 ] && ok "/var/run mene a /run" || bad "/run absent";;
     *) [ -L "$M/var/run" ] && [ $r -eq 0 ] && info "/var/run mene a $R" || bad "/var/run devrait etre un lien vers /run (ici : $R)";;

@@ -15,6 +15,11 @@ Il envoie `mnd.sh` par le port série, vérifie le transfert, lance `diag` et
 enregistre `rapport-medianav-DATE.txt` dans le dossier. Il ne répare rien.
 Les étapes ci-dessous servent à faire la même chose à la main, puis à réparer.
 
+## Essayer le système de p2
+
+`Test-P2.bat` démarre l'appareil normalement sur p2, pour une seule fois : aucun
+`saveenv`, le démarrage suivant revient sur p3. Il crée `test-p2-DATE.txt`.
+
 ## Analyser un fichier `.lgu`
 
 Glisser le fichier sur `Analyse-LGU.bat` (avec `Analyse-LGU.ps1` à côté). Il
@@ -40,7 +45,7 @@ Dans les deux cas, contrôler le transfert :
 cksum /dev/mnd.sh
 ```
 
-Résultat attendu : `1188769373 18419`. Sinon, recommencer le transfert. `/dev` est en RAM :
+Résultat attendu : `2866717977 18587`. Sinon, recommencer le transfert. `/dev` est en RAM :
 le script est à renvoyer après chaque redémarrage.
 
 ## 2. Diagnostiquer
