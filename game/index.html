@@ -48,6 +48,25 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #menuBest{min-width:min(260px,80vw)}
 .btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;align-items:center}
 .btns .ghost{font-size:18px;padding:12px 26px;min-height:52px}
+.lbBtn{border-color:#ffd16688;color:#ffd166}
+#board{background:#0b0618cc}
+#board .card{width:min(380px,90vw);max-height:70vh;display:flex;flex-direction:column;gap:10px;text-align:start}
+#board h2{margin:0;font-size:28px;line-height:1.1;text-align:center}
+#lbList{list-style:none;margin:0;padding:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;flex:1}
+#lbList li{display:flex;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid #ffffff14;font-size:17px}
+#lbList li b{width:2.2em;text-align:end;color:#ffe9dc99;font-weight:700}
+#lbList li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lbList li em{font-style:normal;font-weight:700;font-size:20px}
+#lbList li.me{background:#5cf2c822;border-radius:10px;color:var(--mint)}
+#lbList li:nth-child(1) b{color:#ffd166}#lbList li:nth-child(2) b{color:#dfe6f0}#lbList li:nth-child(3) b{color:#e8a06a}
+.lbMsg{text-align:center;color:#ffe9dccc;font-size:15px}
+.nameForm{display:flex;gap:8px;align-items:center}
+.nameForm input{flex:1;font:500 16px "Chakra Petch",system-ui,sans-serif;color:var(--ink);background:#ffffff14;border:1px solid #ffffff44;border-radius:12px;padding:10px 12px;min-height:44px;-webkit-user-select:text;user-select:text}
+.nameForm input:focus-visible{outline:3px solid var(--mint);outline-offset:1px}
+.nameForm button{font-size:16px;padding:10px 18px;min-height:44px;box-shadow:none}
+#overLb{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+#overLb[hidden],#board [hidden]{display:none}
+.world{color:var(--mint);font-weight:700;font-size:17px;text-align:center}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
@@ -66,6 +85,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <span><i style="background:#c77dff"></i>Ralenti</span>
   </div>
   <button id="play">Décoller</button>
+  <button class="ghost lbBtn" id="lbOpen" hidden>Classement des joueurs</button>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
   <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 
@@ -79,11 +99,29 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <div class="row"><span>Orbes ramassés</span><b id="orbs">0</b></div>
     <div class="row"><span>Meilleur combo</span><b id="combo">0</b></div>
     <div class="new" id="newBest"></div>
+    <div id="overLb" hidden>
+      <div class="world" id="worldRank"></div>
+      <div id="nameAsk" hidden>
+        <div class="lbMsg">Choisis un pseudo pour apparaître dans le classement</div>
+        <form class="nameForm" id="nameForm1"><input id="name1" maxlength="16" placeholder="Ton pseudo" autocomplete="nickname" enterkeyhint="send"><button>OK</button></form>
+      </div>
+    </div>
   </div>
   <div class="btns">
     <button id="again">Rejouer</button>
     <button class="ghost" id="quit">Quitter</button>
+    <button class="ghost lbBtn" id="lbOpen2" hidden>Classement</button>
   </div>
+</div>
+
+<div class="ui hide" id="board">
+  <div class="card">
+    <h2>Classement</h2>
+    <ol id="lbList"></ol>
+    <div class="lbMsg" id="lbMsg"></div>
+    <form class="nameForm" id="nameForm2"><input id="name2" maxlength="16" placeholder="Ton pseudo" autocomplete="nickname" enterkeyhint="done"><button>Changer</button></form>
+  </div>
+  <button id="lbClose">Fermer</button>
 </div>
 
 <div class="ui hide" id="paused">
@@ -382,7 +420,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 8;
+const VERSION = 9;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -400,6 +438,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 
 function start() {
   if (applyUpdate()) return;
+  $('board').classList.add('hide');
   reset(); state = 'play';
   drone.x = W * .3;
   $('menu').classList.add('hide'); $('over').classList.add('hide'); $('paused').classList.add('hide');
@@ -423,6 +462,7 @@ function gameOver() {
     $('rank').textContent = score >= 60 ? 'Légende du ciel' : score >= 35 ? 'As du pilotage' : score >= 15 ? 'Pilote confirmé' : score >= 5 ? 'Pilote' : 'Recrue';
     $('newBest').textContent = isNew && score > 0 ? 'Nouveau record !' : '';
     $('over').classList.remove('hide');
+    lbAfterGame();
   }, 650);
 }
 function togglePause(force) {
@@ -430,13 +470,14 @@ function togglePause(force) {
   else if (state === 'paused' && force !== true) { state = 'play'; $('paused').classList.add('hide'); last = performance.now(); }
 }
 
-document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 const tap = $('tap');
 tap.addEventListener('pointerdown', () => { audio(); if (state === 'play') flap(); });
 // the click that follows each tap toggles the switch (= haptic); block it when vibrations are off
 tap.addEventListener('click', e => { if (!hapticsOn || state !== 'play') e.preventDefault(); });
 addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;          // typing a pseudo
   if (e.code === 'Space' || e.code === 'ArrowUp') {
     e.preventDefault();
     if (state === 'play') flap(); else if (state === 'menu') start(); else if (state === 'paused') togglePause();
@@ -468,6 +509,71 @@ const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'ac
 vibLabel();
 $('vib').hidden = !canBuzz;
 $('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('haptics', hapticsOn); vibLabel(); buzz(10, 'perfect'); });
+// ---------- online leaderboard (Supabase) ----------
+// Fill in LB with the project's URL and its publishable / anon key (both are meant
+// to be public). Until then everything below stays hidden. The database keeps one
+// row per player (best score only) and only accepts writes through submit_score().
+const LB = { url: '', key: '' };
+const lbOn = !!(LB.url && LB.key);
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : r & 3 | 8).toString(16); });
+let pid = store.get('pid', ''); if (!pid) { pid = uuid(); store.set('pid', pid); }
+let pseudo = store.get('pseudo', '');
+async function lbFetch(path, opt = {}) {
+  const res = await fetch(LB.url.replace(/\/$/, '') + '/rest/v1/' + path, { ...opt, headers: { apikey: LB.key, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  if (!res.ok) throw new Error(res.status);
+  return res;
+}
+// send the best score of this phone (the server keeps the higher of the two)
+async function lbSubmit() {
+  if (!lbOn || !pseudo || !best) return;
+  if (store.get('lbSent', 0) >= best && store.get('lbName', '') === pseudo) return;
+  await lbFetch('rpc/submit_score', { method: 'POST', body: JSON.stringify({ p_id: pid, p_name: pseudo, p_score: best }) });
+  store.set('lbSent', best); store.set('lbName', pseudo);
+}
+async function lbRank() {
+  const res = await lbFetch('scores?select=player_id&score=gt.' + best, { headers: { Prefer: 'count=exact', Range: '0-0' } });
+  const total = +(res.headers.get('content-range') || '').split('/')[1];
+  return isNaN(total) ? 0 : total + 1;
+}
+function setPseudo(v) {
+  v = v.trim().slice(0, 16); if (!v) return false;
+  pseudo = v; store.set('pseudo', v); $('name1').value = $('name2').value = v; return true;
+}
+async function lbAfterGame() {
+  if (!lbOn || !best) return;
+  $('overLb').hidden = false;
+  $('nameAsk').hidden = !!pseudo;
+  if (!pseudo) { $('worldRank').textContent = ''; return; }
+  $('worldRank').textContent = 'Classement en cours…';
+  try { await lbSubmit(); const r = await lbRank(); $('worldRank').textContent = r ? 'Tu es ' + (r === 1 ? '1er' : r + 'e') + ' au classement' : ''; }
+  catch { $('worldRank').textContent = 'Classement indisponible (pas de réseau ?)'; }
+}
+async function lbShow() {
+  $('board').classList.remove('hide');
+  $('lbMsg').textContent = 'Chargement…'; $('lbList').replaceChildren();
+  try {
+    await lbSubmit().catch(() => {});
+    const rows = await (await lbFetch('scores?select=player_id,name,score&order=score.desc,updated_at.asc&limit=100')).json();
+    $('lbList').replaceChildren(...rows.map((row, i) => {
+      const li = document.createElement('li'), b = document.createElement('b'), n = document.createElement('span'), e = document.createElement('em');
+      b.textContent = i + 1; n.textContent = row.name; e.textContent = row.score;
+      if (row.player_id === pid) li.className = 'me';
+      li.append(b, n, e); return li;
+    }));
+    $('lbMsg').textContent = rows.length ? (pseudo ? '' : 'Choisis un pseudo pour y apparaître :') : 'Personne pour l\'instant. Sois le premier !';
+    $('lbList').querySelector('.me')?.scrollIntoView({ block: 'center' });
+  } catch { $('lbMsg').textContent = 'Impossible de charger le classement. Vérifie ta connexion.'; }
+}
+if (lbOn) {
+  $('lbOpen').hidden = $('lbOpen2').hidden = false;
+  $('name1').value = $('name2').value = pseudo;
+  $('lbOpen').addEventListener('click', lbShow);
+  $('lbOpen2').addEventListener('click', lbShow);
+  $('lbClose').addEventListener('click', () => $('board').classList.add('hide'));
+  $('nameForm1').addEventListener('submit', e => { e.preventDefault(); if (setPseudo($('name1').value)) { $('name1').blur(); lbAfterGame(); } });
+  $('nameForm2').addEventListener('submit', e => { e.preventDefault(); if (setPseudo($('name2').value)) { $('name2').blur(); lbShow(); } });
+}
+
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
 
