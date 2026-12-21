@@ -9,6 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Skydrift">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <meta name="theme-color" content="#1b1035">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
@@ -54,7 +56,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
   <button id="play">Décoller</button>
   <p id="menuBest"></p>
-  <button class="ghost" id="sound">Son : activé</button>
+  <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 </div>
 
 <div class="ui hide" id="over">
@@ -78,7 +80,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 {
 const cv = document.getElementById('c'), cx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-const H = 720;                       // logical height, width adapts to screen
+let H = 720;   // logical world height: grows on tall phones (iPhone Pro Max) so the view isn't cramped
+let safeTop = 0;
 let W = 400, scale = 1, dpr = 1;
 const GROUND = 86;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -88,7 +91,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('skydrift.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('skydrift.' + k, JSON.stringify(v)); } catch {} }
 };
-let best = store.get('best', 0), soundOn = store.get('sound', true);
+let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn = store.get('haptics', true);
 
 // ---------- audio (synth, no files) ----------
 let ac = null;
@@ -114,14 +117,24 @@ const sfx = {
   shield: () => tone(300, 90, .35, 'sawtooth', .12),
   crash: () => { tone(200, 40, .5, 'sawtooth', .2); tone(90, 30, .6, 'square', .12, .05); }
 };
-const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+// Haptics: Android uses vibrate(); iOS 18+ Safari has no vibrate(), but toggling a
+// native <input switch> plays the system haptic, so click its label instead.
+const hapt = document.createElement('label');
+hapt.innerHTML = '<input type="checkbox" switch>';
+hapt.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+document.body.appendChild(hapt);
+const buzz = ms => {
+  try { if (navigator.vibrate) return navigator.vibrate(ms); } catch {}
+  try { hapt.click(); } catch {}
+};
 
 // ---------- resize ----------
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   const w = innerWidth, h = innerHeight;
   cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  scale = h / H; W = Math.max(320, w / scale);
+  // keep at least 400 logical units of width; tall screens get extra vertical room
+  scale = Math.min(h / 720, w / 400); H = h / scale; W = w / scale;
   buildCity();
 }
 
@@ -193,7 +206,7 @@ function floater(text, x, y, col) { floaters.push({ text, x, y, life: 1, col });
 // ---------- input ----------
 function flap() {
   if (state === 'play') {
-    drone.vy = -545; drone.thrust = 1; sfx.flap();
+    drone.vy = -545; drone.thrust = 1; sfx.flap(); if (hapticsOn) buzz(8);
     burst(drone.x - 10, drone.y + 14, '#ffb35c', 6, 120, .35);
   }
 }
@@ -207,7 +220,7 @@ function start() {
 }
 function gameOver() {
   state = 'over'; shake = reduced ? 0 : 18; flash = 1;
-  sfx.crash(); buzz([40, 30, 80]);
+  sfx.crash(); hapticsOn && buzz([40, 30, 80]);
   burst(drone.x, drone.y, '#ff6f59', 40, 420, 1); burst(drone.x, drone.y, '#5cf2c8', 20, 300, .8);
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
@@ -228,6 +241,8 @@ function togglePause(force) {
   else if (state === 'paused' && force !== true) { state = 'play'; $('paused').classList.add('hide'); last = performance.now(); }
 }
 
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (state === 'play') flap(); });
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'ArrowUp') {
@@ -244,6 +259,9 @@ $('pause').addEventListener('click', e => { e.stopPropagation(); togglePause(tru
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé'); if (soundOn) sfx.orb(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
 $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
+const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'activées' : 'coupées');
+vibLabel();
+$('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('haptics', hapticsOn); vibLabel(); if (hapticsOn) buzz(10); });
 $('menuBest').textContent = best ? 'Record : ' + best : '';
 
 // ---------- update ----------
@@ -257,7 +275,7 @@ function update(dt) {
   const d = dt * ts;
   if (state === 'menu') {
     worldX += 60 * dt;
-    drone.x = W * .5; drone.y = H * .14 + Math.sin(t * 2.2) * 12; drone.rot = Math.sin(t * 1.6) * .08;
+    drone.x = W * .5; drone.y = safeTop + H * .12 + Math.sin(t * 2.2) * 12; drone.rot = Math.sin(t * 1.6) * .08;
     drone.thrust = .4 + Math.sin(t * 9) * .2;
   }
   if (state === 'play') {
@@ -279,7 +297,7 @@ function update(dt) {
       if (p.moving) { p.ph += d * 1.8; p.cy = p.base + Math.sin(p.ph) * p.amp; }
       const top = p.cy - p.g / 2, bot = p.cy + p.g / 2;
       if (!p.hit && invuln <= 0 && (circleRect(drone.x, drone.y, drone.r - 3, p.x, -50, p.w, top + 50) || circleRect(drone.x, drone.y, drone.r - 3, p.x, bot, p.w, H))) {
-        if (shieldOn) { shieldOn = false; invuln = 1.1; p.hit = true; sfx.shield(); buzz(30); burst(drone.x, drone.y, '#58a6ff', 30, 320, .7); floater('Bouclier !', drone.x, drone.y - 40, '#58a6ff'); shake = reduced ? 0 : 8; }
+        if (shieldOn) { shieldOn = false; invuln = 1.1; p.hit = true; sfx.shield(); hapticsOn && buzz(30); burst(drone.x, drone.y, '#58a6ff', 30, 320, .7); floater('Bouclier !', drone.x, drone.y - 40, '#58a6ff'); shake = reduced ? 0 : 8; }
         else return gameOver();
       }
       if (!p.passed && p.x + p.w < drone.x) {
@@ -288,7 +306,7 @@ function update(dt) {
         if (off < p.g * .16) {
           combo++; bestCombo = Math.max(bestCombo, combo);
           const bonus = combo >= 3 ? 1 : 0; score += bonus;
-          sfx.perfect(Math.min(combo, 8)); buzz(10);
+          sfx.perfect(Math.min(combo, 8)); hapticsOn && buzz(10);
           floater(combo > 1 ? 'Parfait x' + combo + (bonus ? '  +1' : '') : 'Parfait', drone.x + 20, drone.y - 36, '#5cf2c8');
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
@@ -461,7 +479,7 @@ function droneSprite() {
 }
 function hud() {
   if (state !== 'play' && state !== 'paused' && state !== 'over') return;
-  const sTop = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
+  const sTop = safeTop;
   cx.textAlign = 'center';
   cx.font = '700 64px "Chakra Petch", system-ui, sans-serif';
   cx.fillStyle = '#0006'; cx.fillText(score, W / 2, 96 + sTop + 4);
@@ -498,7 +516,7 @@ function readSafe() {
   probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden';
   document.body.appendChild(probe);
   const v = probe.offsetHeight; probe.remove();
-  document.documentElement.style.setProperty('--sat', (v / scale).toFixed(1));
+  safeTop = v / scale;
 }
 
 let last = performance.now();

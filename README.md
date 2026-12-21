@@ -8,7 +8,7 @@ entre des pylônes d'énergie, au-dessus d'une ville futuriste au crépuscule.
 Le jeu tient dans un seul fichier : `game/index.html` (HTML5 + Canvas, aucune dépendance).
 
 - **Sur ordinateur** : ouvre `game/index.html` dans un navigateur. Espace ou flèche haut pour voler, P pour la pause.
-- **Sur iPhone** : héberge le dossier `game/` (par exemple avec GitHub Pages), ouvre la page dans Safari,
+- **Sur iPhone** (optimisé pour 18 Pro Max, 120 Hz, Dynamic Island, vibrations iOS 18+) : héberge le dossier `game/` (par exemple avec GitHub Pages), ouvre la page dans Safari,
   puis Partager → « Sur l'écran d'accueil ». Le jeu se lance alors en plein écran comme une app.
 
 ## Gameplay
