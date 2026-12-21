@@ -7,6 +7,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mots fléchés">
 <meta name="theme-color" content="#ffd23f">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Mots fléchés modernes</title>
 <meta name="claude:search" content="Jeu de mots fléchés en français dont les grilles sont générées automatiquement à partir de plus de 1 000 expressions et mots d'argot des années 80 à aujourd'hui (verlan, SMS, internet, réseaux sociaux). Un menu permet de choisir la taille, le niveau et les époques ; on tape avec un clavier AZERTY intégré. Grille blanche et bleue sur fond jaune pop, pensée pour l'iPhone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1871,6 +1875,9 @@ const hot = window.claude?.hot;
 hot?.snapshot?.(() => S);
 hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
 }
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>

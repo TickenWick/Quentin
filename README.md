@@ -14,3 +14,7 @@ Les grilles sont générées automatiquement. Tout tient dans `index.html` : ouv
 
 Pour ajouter des mots : une ligne `Réponse|Définition|Époque` dans la constante `RAW` (époque : 8, 9, 0, 1 ou 2).
 Pour réserver un mot aux niveaux moyen et difficile, ajoute sa réponse dans `HARD`.
+
+## Installer sur iPhone
+
+Une fois le site en ligne (GitHub Pages), ouvre l'adresse dans Safari, puis Partager → « Sur l'écran d'accueil ». Le jeu s'ouvre alors en plein écran avec sa propre icône et fonctionne même sans connexion.
