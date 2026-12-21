@@ -5,7 +5,8 @@ Les grilles sont générées automatiquement. Tout tient dans `index.html` : ouv
 
 - Définitions dans les cases, avec flèches droites et coudées
 - Taille : petite (6 × 8), moyenne (8 × 10), grande (10 × 13)
-- Niveau : facile (mots connus, un tiers des lettres posées, erreurs signalées), moyen, difficile (mots pointus, aucune lettre offerte)
+- Menu de départ pour choisir taille, niveau et époques (et reprendre la partie en cours)
+- Niveau : facile (mots connus, erreurs signalées en direct), moyen, difficile (mots pointus en priorité) ; aucune lettre n'est jamais pré-remplie
 - Filtre par époque (90s, 2000s, 2010s, 2020s)
 - Saisie avec le clavier natif du téléphone (ou de l'ordinateur)
 - Vérifier, indice, révéler un mot, solution, chrono ; partie sauvegardée dans le navigateur

@@ -23,7 +23,7 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-button:focus-visible,summary:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding:0 max(14px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:8px}
 h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-space:nowrap}
@@ -33,11 +33,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .bar{display:flex;gap:8px;align-items:start;margin-bottom:10px}
 .new{flex:none;border:2px solid var(--line);background:var(--pink);color:#fff;border-radius:10px;padding:0 14px;min-height:44px;font-weight:900;box-shadow:3px 3px 0 var(--line)}
 .new:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
-details{flex:1;background:var(--chip);border:2px solid var(--line);border-radius:10px}
-summary{list-style:none;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 12px;font-weight:800;cursor:pointer}
-summary::-webkit-details-marker{display:none}
-summary::after{content:"▾";font-size:14px}
-details[open] summary::after{content:"▴"}
+#optsum{flex:1;align-self:center;font-weight:800;font-size:15px}
 .set{display:grid;gap:10px;padding:4px 12px 12px}
 .set h3{margin:0 0 4px;font-size:14px;font-weight:900}
 .seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper)}
@@ -79,6 +75,17 @@ details[open] summary::after{content:"▴"}
 .tools button{border:2px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;font-weight:800;font-size:15px;padding:4px}
 .tools button:disabled{opacity:.4;cursor:default}
 .note{font-size:13px;opacity:.8;margin:10px 0 0}
+#menu{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;display:none;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#menu.show{display:block}
+.mc{max-width:520px;margin:0 auto;display:grid;gap:14px}
+.mc h2{font:400 clamp(34px,10vw,52px)/1.05 Bungee,Impact,sans-serif;margin:8px 0 0}
+.mc .sub{margin:0}
+.menu-set{background:var(--paper);border:3px solid var(--line);border-radius:16px;box-shadow:6px 6px 0 var(--line);padding:16px;gap:16px}
+.menu-set h3{font-size:16px;margin-bottom:6px}
+.play{border:3px solid var(--line);background:var(--pink);color:#fff;border-radius:14px;min-height:58px;font:400 24px/1 Bungee,Impact,sans-serif;box-shadow:5px 5px 0 var(--line);margin-top:6px}
+.play:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--line)}
+.resume{border:2px solid var(--line);background:var(--paper);border-radius:12px;min-height:48px;font-weight:900}
+.resume[hidden]{display:none}
 #win{position:fixed;inset:0;display:none;place-items:center;background:rgba(15,13,28,.55);padding:20px;z-index:10}
 #win.show{display:grid}
 .card{background:var(--bg);color:var(--ink);border:3px solid var(--line);border-radius:18px;box-shadow:8px 8px 0 var(--line);padding:24px;max-width:340px;text-align:center}
@@ -100,10 +107,34 @@ details[open] summary::after{content:"▴"}
 </header>
 
 <div class="bar">
-  <button class="new" id="new">Nouvelle grille</button>
-  <details id="opt">
-    <summary id="optsum">Réglages</summary>
-    <div class="set">
+  <button class="new" id="new">Nouvelle partie</button>
+  <span id="optsum"></span>
+</div>
+
+<div class="cb">
+  <button id="prev" aria-label="Définition précédente">‹</button>
+  <button id="clue" aria-label="Changer de sens"></button>
+  <button id="next" aria-label="Définition suivante">›</button>
+</div>
+
+<div class="board" id="board">
+  <div class="g" id="g" role="grid" aria-label="Grille de mots fléchés"></div>
+</div>
+
+<div class="tools">
+  <button id="chk">Vérifier</button>
+  <button id="hint">Indice</button>
+  <button id="rword">Mot</button>
+  <button id="rall">Solution</button>
+</div>
+<p class="note">Touche une case pour écrire avec le clavier du téléphone, ou une définition pour aller à son mot. Touche deux fois une case pour changer de sens. Ta partie est gardée sur cet appareil.</p>
+</div>
+
+<div id="menu" role="dialog" aria-modal="true" aria-labelledby="menu-t">
+  <div class="mc">
+    <h2 id="menu-t">Mots fléchés</h2>
+    <p class="sub">L'argot des 90s à aujourd'hui. Choisis ta grille.</p>
+    <div class="set menu-set">
       <div><h3>Taille de la grille</h3>
         <div class="seg" id="sz">
           <button id="sz-s" data-s="s">Petite<small>6 × 8</small></button>
@@ -125,26 +156,9 @@ details[open] summary::after{content:"▴"}
           <button class="era" id="era-2" data-e="2">2020s</button>
         </div></div>
     </div>
-  </details>
-</div>
-
-<div class="cb">
-  <button id="prev" aria-label="Définition précédente">‹</button>
-  <button id="clue" aria-label="Changer de sens"></button>
-  <button id="next" aria-label="Définition suivante">›</button>
-</div>
-
-<div class="board" id="board">
-  <div class="g" id="g" role="grid" aria-label="Grille de mots fléchés"></div>
-</div>
-
-<div class="tools">
-  <button id="chk">Vérifier</button>
-  <button id="hint">Indice</button>
-  <button id="rword">Mot</button>
-  <button id="rall">Solution</button>
-</div>
-<p class="note">Touche une case pour écrire avec le clavier du téléphone, ou une définition pour aller à son mot. Touche deux fois une case pour changer de sens. Ta partie est gardée sur cet appareil.</p>
+    <button class="play" id="play">Jouer</button>
+    <button class="resume" id="resume">Reprendre ma partie</button>
+  </div>
 </div>
 
 <div id="win" role="dialog" aria-modal="true" aria-labelledby="win-t">
@@ -443,9 +457,9 @@ const HARD = new Set(('TEUFEUR CHEBRAN GOLRI TEMA TEJ KEKE GAMOS MAILLE BIGUP ZA
 const ERA = {9:'90s',0:'2000s',1:'2010s',2:'2020s'};
 const SIZES = {s:{W:6,H:8,l:'Petite'}, m:{W:8,H:10,l:'Moyenne'}, l:{W:10,H:13,l:'Grande'}};
 const LEVELS = {
-  f:{give:.3, auto:true,  l:'Facile',    note:'Mots connus, un tiers des lettres déjà posées, erreurs signalées tout de suite.'},
-  m:{give:.1, auto:false, l:'Moyen',     note:'Tous les mots, quelques lettres offertes, à toi de vérifier.'},
-  d:{give:0,  auto:false, l:'Difficile', note:'Mots les plus pointus en priorité, aucune lettre offerte.'}
+  f:{auto:true,  l:'Facile',    note:'Mots les plus connus, erreurs signalées en rose dès que tu tapes.'},
+  m:{auto:false, l:'Moyen',     note:'Tous les mots, à toi de vérifier quand tu veux.'},
+  d:{auto:false, l:'Difficile', note:'Les mots les plus pointus en priorité, à toi de vérifier.'}
 };
 const KEY = 'motsfleches-modernes:v1';
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/gi,'OE').toUpperCase().replace(/[^A-Z]/g,'');
@@ -588,17 +602,19 @@ const rc = k => k.split(',').map(Number);
 
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
+const PREF = 'motsfleches-modernes:prefs';
+let M = {size:'m', level:'m', eras:['9','0','1','2']};
+try { const x = JSON.parse(localStorage.getItem(PREF)); if (x && SIZES[x.size] && LEVELS[x.level] && x.eras?.length) M = x; } catch (e) {}
+
 function newGame() {
-  const size = S?.size || 'm', level = S?.level || 'm', eras = S?.eras || ['9','0','1','2'];
+  const {size, level, eras} = M;
   const {W, H} = SIZES[size];
   let pool = DICT.filter(x => eras.includes(x.e) && (level !== 'f' || !x.h));
   if (pool.length < 30) pool = DICT.filter(x => level !== 'f' || !x.h);
   const puz = generate(pool, W, H, level);
   const giv = {}, ent = {};
-  const give = LEVELS[level].give;
   S = {puz, ent, giv, rev:{}, sel:null, t:0, done:false, size, level, eras};
   derive();
-  for (const k in sol) if (Math.random() < give) { giv[k] = 1; ent[k] = sol[k]; }
   const w0 = S.puz.words[0];
   const k0 = cellsOf(w0).find(k => !locked(k)) || cellsOf(w0)[0];
   const [r, c] = rc(k0);
@@ -684,10 +700,6 @@ function paint() {
   let ok = 0;
   for (const x of S.puz.words) if (cellsOf(x).every(k => S.ent[k] === sol[k])) ok++;
   $('pg').textContent = `${ok}/${S.puz.words.length}`;
-  $('sz').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === S.size));
-  $('lv').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === S.level));
-  $('eras').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', S.eras.includes(b.dataset.e)));
-  $('lvnote').textContent = LEVELS[S.level].note;
   $('optsum').textContent = `${SIZES[S.size].l} · ${LEVELS[S.level].l}`;
   $('chk').disabled = LEVELS[S.level].auto;
   placeKbd();
@@ -850,28 +862,34 @@ $('g').addEventListener('click', e => {
 $('clue').addEventListener('click', () => { toggleDir(); focusKbd(); });
 $('prev').addEventListener('click', () => { stepWord(-1); focusKbd(); });
 $('next').addEventListener('click', () => { stepWord(1); focusKbd(); });
-$('new').addEventListener('click', newGame);
-$('win-new').addEventListener('click', newGame);
-
-const pristine = () => S.done || !Object.keys(S.ent).some(k => !S.giv[k]);
-function changed(msg) {
-  if (pristine()) newGame();
-  else { paint(); save(); toast(msg); }
+function paintMenu() {
+  $('sz').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === M.size));
+  $('lv').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === M.level));
+  $('eras').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', M.eras.includes(b.dataset.e)));
+  $('lvnote').textContent = LEVELS[M.level].note;
+  $('resume').hidden = !S || S.done;
+  try { localStorage.setItem(PREF, JSON.stringify(M)); } catch (e) {}
 }
-$('sz').addEventListener('click', e => {
-  const b = e.target.closest('button[data-s]'); if (!b) return;
-  S.size = b.dataset.s; changed('Taille appliquée à la prochaine grille');
-});
-$('lv').addEventListener('click', e => {
-  const b = e.target.closest('button[data-l]'); if (!b) return;
-  S.level = b.dataset.l; changed('Niveau appliqué à la prochaine grille');
-});
+function openMenu() {
+  $('kbd')?.blur();
+  $('win').classList.remove('show');
+  paintMenu();
+  $('menu').classList.add('show');
+  $('menu').scrollTop = 0;
+}
+const menuOpen = () => $('menu').classList.contains('show');
+$('new').addEventListener('click', openMenu);
+$('win-new').addEventListener('click', openMenu);
+$('play').addEventListener('click', () => { $('menu').classList.remove('show'); newGame(); });
+$('resume').addEventListener('click', () => { $('menu').classList.remove('show'); sizeGrid(); });
+$('sz').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { M.size = b.dataset.s; paintMenu(); } });
+$('lv').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { M.level = b.dataset.l; paintMenu(); } });
 $('eras').addEventListener('click', e => {
   const b = e.target.closest('button[data-e]'); if (!b) return;
   const x = b.dataset.e;
-  const next = S.eras.includes(x) ? S.eras.filter(y => y !== x) : [...S.eras, x];
+  const next = M.eras.includes(x) ? M.eras.filter(y => y !== x) : [...M.eras, x];
   if (!next.length) { toast('Garde au moins une époque'); return; }
-  S.eras = next; changed('Époques appliquées à la prochaine grille');
+  M.eras = next; paintMenu();
 });
 
 $('chk').addEventListener('click', () => {
@@ -912,7 +930,7 @@ const ro = new ResizeObserver(sizeGrid);
 ro.observe($('board'));
 
 setInterval(() => {
-  if (!S || S.done || document.hidden) return;
+  if (!S || S.done || document.hidden || menuOpen()) return;
   S.t = (S.t | 0) + 1;
   drawTime();
   if (S.t % 5 === 0) save();
@@ -923,14 +941,17 @@ const valid = d => d && d.puz && Array.isArray(d.puz.words) && d.puz.words.lengt
 function start(d) {
   let st = valid(d) ? d : null;
   if (!st) { try { const x = JSON.parse(localStorage.getItem(KEY)); if (valid(x)) st = x; } catch (e) {} }
-  if (!st) { newGame(); return; }
+  if (!st) { openMenu(); return; }
   S = st;
-  S.rev ||= {}; S.giv ||= {}; S.eras ||= ['9','0','1','2']; S.size ||= 'm'; S.level ||= 'm';
+  S.rev ||= {}; S.giv ||= {};
+  for (const k in S.giv) if (!S.rev[k]) delete S.ent[k];
+  S.giv = {}; S.eras ||= ['9','0','1','2']; S.size ||= 'm'; S.level ||= 'm';
   derive();
   const k = K(S.sel.r, S.sel.c);
   if (!cw[k]) selectWord(0);
   else if (cw[k][S.sel.d] < 0) S.sel.d = 1 - S.sel.d;
   setup();
+  openMenu();
 }
 const hot = window.claude?.hot;
 hot?.snapshot?.(() => S);
