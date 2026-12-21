@@ -3,10 +3,11 @@
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
+$journal = New-Object Text.StringBuilder
 
 function Lire {
     $t = $serie.ReadExisting()
-    if ($t) { $script:tampon += $t }
+    if ($t) { $script:tampon += $t; [void]$journal.Append($t) }
     return $t
 }
 
@@ -55,7 +56,7 @@ function Envoyer([string[]]$lignes) {
     Start-Sleep -Milliseconds 500
 }
 
-$invite = '(=>|U-Boot ?>)\s*$'
+$invite = '(=>|U-Boot[^\r\n]{0,20}[>#])\s*$'
 
 function Taper([string]$cmd) {
     # U-Boot n'a pas de contrôle de flux : envoi caractère par caractère
@@ -79,25 +80,33 @@ function ShellPret {
     try { [void](Commande 'true' 3); return $true } catch { return $false }
 }
 
-# Guette l'allumage et arrête U-Boot avant le démarrage normal
+# Envoie des touches en continu, avant même l'allumage : le délai d'U-Boot peut être nul
 function ArreterUBoot {
-    $script:tampon = ''
-    $fin = (Get-Date).AddMinutes(5)
-    $vu = $false
-    while ((Get-Date) -lt $fin) {
-        [void](Lire)
-        if (-not $vu -and $script:tampon -match 'U-Boot|autoboot') { $vu = $true; Write-Host 'Allumage détecté.' }
-        if ($vu) {
+    $touches = ' ', "`r", [string][char]3
+    for ($essai = 1; $essai -le 6; $essai++) {
+        $script:tampon = ''
+        $vu = $false
+        $rate = $false
+        $i = 0
+        $fin = (Get-Date).AddMinutes(5)
+        while (-not $rate -and (Get-Date) -lt $fin) {
+            $serie.Write($touches[$i++ % 3])
+            Start-Sleep -Milliseconds 5
+            [void](Lire)
+            if (-not $vu -and $script:tampon -match 'U-Boot|autoboot') { $vu = $true; Write-Host 'Allumage détecté.' }
             if ($script:tampon -match $invite) { return }
-            if ($script:tampon -match 'Starting kernel') {
-                throw "L'autoradio a démarré trop vite. Éteins-le, relance ce programme et recommence."
-            }
-            $serie.Write(' ')
+            if ($script:tampon -match 'Starting kernel') { $rate = $true }
+            if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
         }
-        Start-Sleep -Milliseconds 30
+        if (-not $rate) {
+            if ($vu) { throw "U-Boot n'a pas pu être arrêté." }
+            throw "Aucun allumage détecté en 5 minutes. Vérifie le câble série et l'alimentation."
+        }
+        if ($essai -lt 6) {
+            Write-Host ">>> Raté (essai $essai sur 6). Coupe encore l'alimentation 5 secondes, puis rallume. <<<" -ForegroundColor Yellow
+        }
     }
-    if ($vu) { throw "U-Boot n'a pas pu être arrêté. Envoie une photo de cet écran." }
-    throw "Aucun allumage détecté en 5 minutes. Vérifie le câble série et l'alimentation."
+    throw "U-Boot n'a pas pu être arrêté après 6 essais."
 }
 
 # Démarrage temporaire sur p2 : aucun saveenv, rien n'est enregistré
@@ -197,5 +206,10 @@ try {
     Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
 } finally {
     if ($serie -and $serie.IsOpen) { $serie.Close() }
+    if ($code -ne 0 -and $journal.Length -gt 0) {
+        $trace = Join-Path $Dossier ('journal-serie-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
+        [IO.File]::WriteAllText($trace, $journal.ToString())
+        Write-Host "Envoie ce fichier : $trace" -ForegroundColor Cyan
+    }
 }
 exit $code
