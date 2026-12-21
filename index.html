@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mots croisés">
+<meta name="theme-color" content="#ffd23f">
+<title>Mots croisés modernes</title>
+<meta name="claude:search" content="Jeu de mots croisés en français dont les grilles sont générées automatiquement à partir d'expressions et d'argot des années 90 à aujourd'hui (verlan, langage SMS, internet, réseaux sociaux). On touche une case, on tape avec un clavier AZERTY intégré, on vérifie ou demande un indice. Grille blanche sur fond jaune pop, pensée pour l'iPhone.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffd23f,#1d1a2e);--ink:light-dark(#1d1a2e,#fff4d1);--paper:light-dark(#fff,#2c2846);
+  --line:light-dark(#1d1a2e,#0f0d1c);--pink:#ff3d7f;--word:light-dark(#a6e6f7,#2f6684);
+  --chip:light-dark(#fff3b8,#2c2846);--dot:light-dark(rgba(29,26,46,.14),rgba(255,244,209,.08));--rev:light-dark(#1f7fb0,#8fd6ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.45 Nunito,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left));max-width:1140px;margin:0 auto}
+h1{font:400 clamp(20px,5.4vw,46px)/1.05 Bungee,Impact,sans-serif;margin:0;letter-spacing:.5px;white-space:nowrap}
+.sub{margin:2px 0 0;font-weight:800;font-size:clamp(13px,3.4vw,15px)}
+.stats{display:flex;gap:6px;align-items:center;flex:none}
+.stat{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:4px 10px;font-weight:900;font-variant-numeric:tabular-nums;box-shadow:3px 3px 0 var(--line)}
+.app{max-width:1140px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:22px}
+.play{display:grid;gap:10px;align-content:start}
+.opts{display:flex;gap:6px;align-items:center;overflow-x:auto;scrollbar-width:none;padding:2px 0}.opts::-webkit-scrollbar{display:none}.opts>*{flex:none}
+.seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--chip)}
+.seg button{border:0;background:none;padding:6px 10px;min-height:36px;font-weight:800;font-size:14px}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed=true],.era[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.era{border:2px solid var(--line);background:var(--chip);border-radius:99px;padding:5px 10px;min-height:36px;font-weight:800;font-size:14px}
+.new{border:2px solid var(--line);background:var(--pink);color:#fff;border-radius:10px;padding:6px 12px;min-height:36px;font-weight:900;box-shadow:3px 3px 0 var(--line)}
+.new:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--line)}
+.gw{background:var(--paper) radial-gradient(var(--dot) 1.4px,transparent 1.6px) 0 0/14px 14px;background-color:light-dark(#fff8dc,#24203b);
+  border:3px solid var(--line);border-radius:16px;box-shadow:6px 6px 0 var(--line);padding:12px;display:grid;place-items:center;overflow:hidden}
+.g{display:grid;grid-template-columns:repeat(var(--w),var(--cs));grid-auto-rows:var(--cs);-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.c{position:relative;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line),0 0 0 1px var(--line);display:grid;place-items:center;
+  font:900 calc(var(--cs)*.56)/1 Nunito,system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.c .n{position:absolute;top:1px;left:2px;font-size:max(8px,calc(var(--cs)*.27));font-weight:800;line-height:1;opacity:.8}
+.c.w{background:var(--word)}
+.c.cur{background:var(--pink);color:#fff}
+.c.bad{color:var(--pink);background:light-dark(#ffe0ea,#4a2236)}
+.c.cur.bad{color:#fff}
+.c.rev{color:var(--rev)}
+.c.cur.rev{color:#fff}
+.done .c{background:light-dark(#c6f6c6,#25523a);color:var(--ink)}
+.cb{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:stretch;background:var(--ink);color:var(--bg);border-radius:12px;min-height:58px}
+.cb button{background:none;border:0;color:inherit;font-size:22px;font-weight:900}
+#clue{display:flex;align-items:center;gap:8px;text-align:left;font-size:16px;font-weight:800;padding:6px 2px;line-height:1.25}
+.num{flex:none;background:var(--pink);color:#fff;border-radius:8px;padding:3px 7px;font-weight:900;font-size:15px}
+.tag{flex:none;margin-left:auto;font-size:13px;border:1.5px solid currentColor;border-radius:99px;padding:1px 7px;opacity:.85}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tools button{border:2px solid var(--line);background:var(--paper);border-radius:10px;min-height:44px;font-weight:800;font-size:15px;padding:4px}
+.kb{display:grid;gap:6px;-webkit-user-select:none;user-select:none}
+.kr{display:flex;gap:4px;justify-content:center}
+.kb button{flex:1;max-width:46px;height:46px;border:0;border-radius:8px;background:var(--paper);box-shadow:0 2px 0 var(--line);font-weight:900;font-size:19px;padding:0}
+.kb button:active{background:var(--ink);color:var(--bg)}
+.kb .wide{max-width:none;flex:1.6;font-size:16px}
+@media (hover:hover) and (pointer:fine){.kb{display:none}}
+.side h2{font:400 20px/1.1 Bungee,Impact,sans-serif;margin:6px 0 8px}
+.side ol{list-style:none;margin:0 0 18px;padding:0;display:grid;gap:4px}
+.side li button{width:100%;text-align:left;display:flex;gap:8px;align-items:baseline;border:0;background:none;padding:7px 9px;border-radius:9px;font-weight:700;font-size:15px}
+.side li button b{flex:none;min-width:1.7em;font-weight:900}
+.side li button.on{background:var(--ink);color:var(--bg)}
+.side li button.ok{opacity:.5;text-decoration:line-through}
+.side li button.on.ok{opacity:1}
+.side .tag{margin-left:auto}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,390px);align-items:start}
+  .side{background:var(--paper);border:3px solid var(--line);border-radius:16px;padding:14px 12px;max-height:calc(100vh - 120px);overflow:auto}}
+#win{position:fixed;inset:0;display:none;place-items:center;background:rgba(15,13,28,.55);padding:20px;z-index:5}
+#win.show{display:grid}
+.card{background:var(--bg);color:var(--ink);border:3px solid var(--line);border-radius:18px;box-shadow:8px 8px 0 var(--line);padding:24px;max-width:340px;text-align:center}
+.card h2{font:400 40px/1.05 Bungee,Impact,sans-serif;margin:0 0 8px}
+.card p{margin:0 0 16px;font-weight:800}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s;z-index:6;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+.note{font-size:13px;opacity:.75;margin:4px 0 0}
+@media(max-width:520px){.stat{padding:3px 7px}.new{padding:6px 9px}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top" id="top">
+  <div>
+    <h1>Mots croisés</h1>
+    <p class="sub">L'argot des 90s à aujourd'hui</p>
+  </div>
+  <div class="stats"><span class="stat" id="tm">0:00</span><span class="stat" id="pg">0/0</span></div>
+</header>
+
+<main class="app">
+  <section class="play">
+    <div class="opts">
+      <button class="new" id="new">Nouvelle grille</button>
+      <div class="seg" id="sz">
+        <button id="sz-s" data-s="s" aria-pressed="false">Petite</button>
+        <button id="sz-m" data-s="m" aria-pressed="true">Moyenne</button>
+        <button id="sz-l" data-s="l" aria-pressed="false">Grande</button>
+      </div>
+      <div id="eras" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="era" id="era-9" data-e="9" aria-pressed="true">90s</button>
+        <button class="era" id="era-0" data-e="0" aria-pressed="true">2000s</button>
+        <button class="era" id="era-1" data-e="1" aria-pressed="true">2010s</button>
+        <button class="era" id="era-2" data-e="2" aria-pressed="true">2020s</button>
+      </div>
+    </div>
+
+    <div class="gw" id="gw"><div class="g" id="g" role="grid" aria-label="Grille de mots croisés"></div></div>
+
+    <div class="cb">
+      <button id="prev" aria-label="Définition précédente">‹</button>
+      <button id="clue" aria-label="Changer de sens"></button>
+      <button id="next" aria-label="Définition suivante">›</button>
+    </div>
+
+    <div class="kb" id="kb"></div>
+
+    <div class="tools">
+      <button id="chk">Vérifier</button>
+      <button id="hint">Indice</button>
+      <button id="rword">Mot</button>
+      <button id="rall">Solution</button>
+    </div>
+    <p class="note">Touche une case deux fois pour changer de sens. Ta partie est gardée sur cet appareil.</p>
+  </section>
+
+  <aside class="side">
+    <h2>Horizontalement</h2><ol id="la"></ol>
+    <h2>Verticalement</h2><ol id="ld"></ol>
+  </aside>
+</main>
+
+<div id="win" role="dialog" aria-modal="true" aria-labelledby="win-t">
+  <div class="card"><h2 id="win-t">Validé !</h2><p id="win-p"></p><button class="new" id="win-new" style="margin:0">Nouvelle grille</button></div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+/* Dictionnaire : Réponse|Définition|Époque (9 = 90s, 0 = 2000s, 1 = 2010s, 2 = 2020s) */
+const RAW = `Chelou|Bizarre, en verlan|9
+Relou|Lourd et pénible, à l'envers|9
+Vénère|Énervé, version verlan|9
+Chanmé|« Méchant » retourné, donc génial|9
+Ouf|Fou, à l'envers|9
+Kiffer|Adorer, apprécier grave|9
+Teuf|Fête, en verlan|9
+Teufeur|Habitué des free parties|9
+Zarbi|Bizarre, retourné|9
+Meuf|Femme, en verlan|9
+Keum|Mec, retourné|9
+Keuf|Policier, en verlan|9
+Téci|Cité, à l'envers|9
+Caillera|Racaille, en verlan|9
+Tchatche|Bagou, facilité à parler|9
+Flipper|Avoir les jetons|9
+Délire|« C'est notre ... » : un trip entre potes|9
+Galère|Situation pénible|9
+Galérer|Ramer, en baver|9
+Mortel|Génial, dans la cour de récré|9
+Delaballe|« C'est ... » : c'est génial (3 mots)|9
+Canon|Très beau, très belle|9
+Bouffon|Insulte star des cours de récré|9
+Blaireau|Ringard un peu lourd|9
+Thune|Argent, fric|9
+Tipar|Parti, en verlan|9
+Cimer|Merci, retourné|9
+Pécho|Choper, séduire, en verlan|9
+Reuf|Frère, en verlan|9
+Reuss|Sœur, en verlan|9
+Lascar|Débrouillard du quartier|9
+Zoner|Traîner sans but|9
+Golri|Rigolo, en verlan|9
+Chébran|Branché, à l'envers|9
+Guedin|Dingue, en verlan|9
+Tema|Regarde !, en verlan|9
+Zik|Musique, en abrégé|9
+Tamagotchi|Animal virtuel de poche (1997)|9
+Tatoo|Pager des ados des années 90|9
+Pokémon|« Attrapez-les tous ! »|9
+Triper|Délirer, adorer|9
+Vanner|Se moquer gentiment|9
+Chambrer|Taquiner, charrier|9
+Kéké|Frimeur un peu lourd|9
+Gamos|Grosse voiture|9
+Tej|Jeter, en verlan|9
+Halluciner|Ne pas en revenir|9
+Taf|Boulot, en argot|9
+Maille|Argent, en argot|9
+Bigup|Respect, bravo (2 mots)|9
+Boloss|Naïf dont on se moque|0
+Bobo|Bourgeois-bohème|0
+Mdr|Rire en trois lettres|0
+Lol|Rire international, en sigle|0
+Ptdr|Pété de rire, en sigle|0
+Texto|Message court par téléphone|0
+Kikoo|Salut, façon ado des années 2000|0
+Kikoolol|Ado surexcité d'internet|0
+Skyblog|Blog d'ado plein de paillettes|0
+Msn|Messagerie où l'on envoyait des wizz|0
+Wizz|Secousse de fenêtre sur MSN|0
+Buzz|Faire le ... : devenir viral|0
+Bling|« ...-bling » : tape-à-l'œil|0
+Tecktonik|Danse électro de 2007|0
+Jpp|J'en peux plus, en sigle|0
+Troll|Provocateur des forums|0
+Noob|Débutant maladroit en jeu vidéo|0
+Geek|Passionné d'informatique|0
+Bogoss|Beau gosse, en un mot|0
+Wesh|Salut, interjection de quartier|0
+Grave|Carrément, très|0
+Genre|Tic de langage : « ..., trop bien »|0
+Kiff|« C'est le ... » : le plaisir total|0
+Mytho|Menteur, affabulateur|0
+Mythoner|Raconter des bobards|0
+Charo|Dragueur lourd|0
+Tise|Alcool, en argot|0
+Arraché|« À l'... » : de justesse|0
+Seum|« Avoir le ... » : la rage|0
+Hess|« C'est la ... » : galère d'argent|0
+Miskine|« Le pauvre ! », compatissant ou moqueur|0
+Narvalo|Fou, cinglé|0
+Askip|À ce qu'il paraît, en un mot|0
+Osef|On s'en fiche, en sigle|0
+Tkt|Ne t'inquiète pas, en SMS|0
+Dsl|Désolé, en SMS|0
+Slt|Bonjour, en SMS|0
+Lofteur|Candidat de la première téléréalité française (2001)|0
+Tanguy|Grand enfant qui ne quitte pas ses parents (film 2001)|0
+Adulescent|Adulte resté ado|0
+Métrosexuel|Homme urbain très soigné|0
+Fail|Échec cuisant|0
+Epic|« ... fail » : échec monumental|0
+Loser|Perdant|0
+Blindé|Plein aux as|0
+Capter|Comprendre, saisir|0
+Bader|Déprimer, avoir le bad|0
+Pépouze|Tranquille, peinard|0
+Cassos|Cas social, en abrégé|0
+Poucave|Balance, mouchard|0
+Belek|Attention ! (de l'arabe)|0
+Chouf|Regarde ! (de l'arabe)|0
+Zarma|Soi-disant, comme si|0
+Wallah|Je te jure !|0
+Lag|Ralentissement en ligne|0
+Rageux|Jaloux qui critique tout|0
+Afficher|Humilier publiquement|0
+Teubé|Bête, en verlan|0
+Vnr|Énervé, en SMS|0
+Biffe|Argent, billets|0
+Swag|Style, assurance|1
+Yolo|On ne vit qu'une fois, en sigle|1
+Oklm|Au calme, en sigle|1
+Tmtc|Toi-même tu sais|1
+Jsp|Je sais pas, en SMS|1
+Balec|Je m'en fiche complètement|1
+Bff|Meilleur(e) ami(e) pour la vie|1
+Selfie|Autoportrait au smartphone|1
+Hashtag|Mot-dièse|1
+Liker|Mettre un pouce bleu|1
+Troller|Provoquer en ligne|1
+Youtubeur|Vidéaste du web|1
+Tuto|Vidéo explicative|1
+Emoji|Pictogramme de messagerie|1
+Mème|Image virale détournée|1
+Drama|Clash qui fait du bruit en ligne|1
+Clash|Embrouille publique|1
+Clasher|Tacler publiquement|1
+Punchline|Phrase choc d'un rappeur|1
+Darons|Les parents|1
+Daronne|La mère|1
+Fréro|Frère, pote|1
+Poto|Ami, pote|1
+Bébou|Petit surnom affectueux|1
+Cheh|Bien fait pour toi !|1
+Posey|Tranquille, détendu|1
+Stylé|Classe, réussi|1
+Validé|Approuvé : « c'est ... »|1
+Banger|Morceau qui déchire|1
+Rincé|Épuisé, lessivé|1
+Cramé|Grillé, démasqué|1
+Matcher|Se plaire mutuellement sur une appli|1
+Swiper|Glisser le doigt sur un profil|1
+Crush|Béguin secret|1
+Ghoster|Disparaître sans prévenir|1
+Chill|Détendu, relax|1
+Chiller|Se détendre|1
+Spoiler|Révéler la fin d'une série|1
+Divulgâcher|Spoiler, en bon français|1
+Malaisant|Qui met mal à l'aise|1
+Malaise|« Gros ... » : situation gênante|1
+Flex|Frime, étalage|1
+Flexer|Frimer, montrer ce qu'on a|1
+Hater|Rageux d'internet|1
+Stalker|Épier un profil en ligne|1
+Story|Publication qui disparaît en 24 h|1
+Bestie|Meilleur(e) pote|1
+Qlf|Que la famille (2015)|1
+Capté|Compris, reçu|1
+Charbonner|Bosser dur|1
+Charbon|« Aller au ... » : aller bosser|1
+Kiffance|Plaisir intense|1
+Dab|Pas de danse bras tendu (2015)|1
+Autotune|Effet de voix robotique|1
+Ragequit|Quitter la partie de colère|1
+Tryhard|Joueur qui se donne trop|1
+Camper|Rester planqué en jeu vidéo|1
+Streamer|Joueur en direct sur Twitch|1
+Hype|Engouement, attente fébrile|1
+Moula|Argent, fric|1
+Bail|« C'est quoi ce ... ? » : truc, affaire|1
+Enjailler|Mettre l'ambiance, faire la fête|1
+Ambianceur|Celui qui met le feu en soirée|1
+Déter|Motivé à fond|1
+Zouz|Fille, en argot|1
+Sah|Sérieux ? Vraiment !|1
+Putaclic|Titre racoleur sur le web|1
+Googliser|Chercher quelqu'un sur le web|1
+Tweeter|Gazouiller en ligne|1
+Millennial|Né entre 1981 et 1996|1
+Pimper|Customiser, relooker|1
+Gênant|Qui met la honte|1
+Bae|Chéri(e), d'après l'anglais|1
+Degun|Personne, à Marseille|1
+Maqué|En couple|1
+Cringe|Gênant à en frissonner|2
+Boomer|« Ok ... » : réponse aux anciens|2
+Goat|Le plus grand de tous les temps|2
+Woke|Éveillé aux injustices|2
+Rizz|Charme, art de draguer|2
+Pov|Point de vue, sur TikTok|2
+Quoicoubeh|Réponse piège à « quoi ? »|2
+Apagnan|Réplique à « quoicoubeh »|2
+Dinguerie|Truc incroyable|2
+Télétravail|Boulot depuis le canapé|2
+Confiné|Coincé chez soi en 2020|2
+Visio|Réunion à distance|2
+Distanciel|À distance, pour les cours|2
+Présentiel|Sur place, en vrai|2
+Tiktokeur|Créateur de vidéos courtes|2
+Influenceur|Star des réseaux|2
+Podcast|Émission audio à la demande|2
+Slay|Assurer grave, briller|2
+Sigma|Mâle « ... » : loup solitaire|2
+Aura|« +1000 ... » : prestige|2
+Npc|Personnage non joueur, qui agit en robot|2
+Delulu|Qui se fait des films|2
+Ick|Petit détail qui dégoûte|2
+Ratio|Réponse plus likée que le message|2
+Masterclass|Performance parfaite|2
+Gaslighter|Faire douter quelqu'un de sa raison|2
+Redflag|Signal d'alerte en amour (2 mots)|2
+Greenflag|Bon signe chez quelqu'un (2 mots)|2
+Mood|« C'est mon ... » : état d'esprit|2
+Vibe|Ambiance, énergie|2
+Lowkey|Discrètement, un peu|2
+Chokbar|Choqué, stupéfait|2
+Crampté|Ringard, dépassé|2`;
+
+const ERA = {9:'90s',0:'2000s',1:'2010s',2:'2020s'};
+const SIZES = {s:{n:9,t:10}, m:{n:12,t:16}, l:{n:15,t:24}};
+const KEY = 'motscroises-modernes:v1';
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/gi,'OE').toUpperCase().replace(/[^A-Z]/g,'');
+const esc = s => String(s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+const $ = id => document.getElementById(id);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const K = (r, c) => r + ',' + c;
+
+const DICT = [];
+{
+  const seen = new Set();
+  for (const line of RAW.trim().split('\n')) {
+    const [w, c, e] = line.split('|');
+    const a = norm(w);
+    if (a.length < 3 || seen.has(a)) continue;
+    seen.add(a);
+    DICT.push({w, a, c, e});
+  }
+}
+
+/* ---------- Générateur de grille ---------- */
+function generate(pool, N, target) {
+  let best = null, bestScore = -1;
+  const t0 = performance.now();
+  for (let at = 0; at < 120 && performance.now() - t0 < 650; at++) {
+    const ws = shuffle(pool.filter(x => x.a.length <= N));
+    if (!ws.length) break;
+    // commencer par un mot assez long
+    let fi = 0;
+    for (let i = 1; i < Math.min(10, ws.length); i++) if (ws[i].a.length > ws[fi].a.length) fi = i;
+    const first = ws.splice(fi, 1)[0];
+    const cells = new Map(), placed = [];
+    const b = {r0:0, r1:0, c0:0, c1:0};
+    const get = (r, c) => cells.get(K(r, c));
+    const fits = (a, r, c, d) => {
+      const dr = d, dc = 1 - d, L = a.length, re = r + dr * (L - 1), ce = c + dc * (L - 1);
+      if (Math.max(b.r1, re) - Math.min(b.r0, r) >= N || Math.max(b.c1, ce) - Math.min(b.c0, c) >= N) return -1;
+      if (get(r - dr, c - dc) || get(re + dr, ce + dc)) return -1;
+      let x = 0;
+      for (let i = 0; i < L; i++) {
+        const rr = r + dr * i, cc = c + dc * i, cell = get(rr, cc);
+        if (cell) { if (cell.ch !== a[i] || cell.d[d]) return -1; x++; }
+        else if (get(rr + dc, cc + dr) || get(rr - dc, cc - dr)) return -1;
+      }
+      return x;
+    };
+    const put = (o, r, c, d) => {
+      const dr = d, dc = 1 - d;
+      for (let i = 0; i < o.a.length; i++) {
+        const rr = r + dr * i, cc = c + dc * i, k = K(rr, cc);
+        let cell = cells.get(k);
+        if (!cell) { cell = {r:rr, c:cc, ch:o.a[i], d:[0,0]}; cells.set(k, cell); }
+        cell.d[d] = 1;
+      }
+      const re = r + dr * (o.a.length - 1), ce = c + dc * (o.a.length - 1);
+      if (!placed.length) Object.assign(b, {r0:r, r1:re, c0:c, c1:ce});
+      else { b.r0 = Math.min(b.r0, r); b.r1 = Math.max(b.r1, re); b.c0 = Math.min(b.c0, c); b.c1 = Math.max(b.c1, ce); }
+      placed.push({w:o.w, a:o.a, c:o.c, e:o.e, r, col:c, d});
+    };
+    put(first, 0, 0, Math.random() < .5 ? 0 : 1);
+    for (let pass = 0; pass < 2 && placed.length < target; pass++) {
+      for (let wi = 0; wi < ws.length && placed.length < target; wi++) {
+        const o = ws[wi];
+        if (!o) continue;
+        const cand = [];
+        for (const cell of cells.values()) {
+          for (let i = 0; i < o.a.length; i++) {
+            if (o.a[i] !== cell.ch) continue;
+            for (const d of [0, 1]) {
+              if (cell.d[d]) continue;
+              const r = cell.r - d * i, c = cell.c - (1 - d) * i;
+              const s = fits(o.a, r, c, d);
+              if (s > 0) cand.push([s + Math.random() * .9, r, c, d]);
+            }
+          }
+        }
+        if (cand.length) {
+          cand.sort((p, q) => q[0] - p[0]);
+          put(o, cand[0][1], cand[0][2], cand[0][3]);
+          ws[wi] = null;
+        }
+      }
+    }
+    let cross = 0;
+    for (const cell of cells.values()) if (cell.d[0] && cell.d[1]) cross++;
+    const area = (b.r1 - b.r0 + 1) * (b.c1 - b.c0 + 1);
+    const score = placed.length * 20 + cross * 2 + 10 * cells.size / area;
+    if (score > bestScore) { bestScore = score; best = {placed, b}; }
+  }
+  const {placed, b} = best;
+  const words = placed.map(p => ({w:p.w, a:p.a, c:p.c, e:p.e, r:p.r - b.r0, col:p.col - b.c0, d:p.d}));
+  words.sort((p, q) => p.r - q.r || p.col - q.col || p.d - q.d);
+  const nums = {}; let n = 0;
+  for (const w of words) { const k = K(w.r, w.col); if (!(k in nums)) nums[k] = ++n; w.n = nums[k]; }
+  return {W: b.c1 - b.c0 + 1, H: b.r1 - b.r0 + 1, words};
+}
+
+/* ---------- État ---------- */
+let S = null;
+let sol = {}, cw = {}, order = [], bad = {}, els = {};
+
+function derive() {
+  sol = {}; cw = {}; bad = {};
+  S.puz.words.forEach((w, i) => {
+    for (let j = 0; j < w.a.length; j++) {
+      const k = K(w.r + w.d * j, w.col + (1 - w.d) * j);
+      sol[k] = w.a[j];
+      (cw[k] ||= [-1, -1])[w.d] = i;
+    }
+  });
+  const ids = S.puz.words.map((_, i) => i);
+  order = [...ids.filter(i => S.puz.words[i].d === 0).sort((x, y) => S.puz.words[x].n - S.puz.words[y].n),
+           ...ids.filter(i => S.puz.words[i].d === 1).sort((x, y) => S.puz.words[x].n - S.puz.words[y].n)];
+}
+const cellsOf = w => Array.from(w.a, (_, j) => [w.r + w.d * j, w.col + (1 - w.d) * j]);
+const curWord = () => cw[K(S.sel.r, S.sel.c)][S.sel.d];
+const filled = ([r, c]) => !!S.ent[K(r, c)];
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+}
+
+function newGame() {
+  const keepSize = S?.size || 'm', keepEras = S?.eras || ['9','0','1','2'];
+  const {n, t} = SIZES[keepSize];
+  const pool = DICT.filter(x => keepEras.includes(x.e));
+  const puz = generate(pool.length > 8 ? pool : DICT, n, t);
+  const w0 = puz.words.find(w => w.d === 0) || puz.words[0];
+  S = {puz, ent:{}, rev:{}, sel:{r:w0.r, c:w0.col, d:w0.d}, t:0, done:false, size:keepSize, eras:keepEras};
+  setup();
+  save();
+}
+
+/* ---------- Rendu ---------- */
+function buildGrid() {
+  const {W, H} = S.puz;
+  const g = $('g');
+  g.style.setProperty('--w', W);
+  const nums = {};
+  for (const w of S.puz.words) nums[K(w.r, w.col)] = w.n;
+  let html = '';
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const k = K(r, c);
+    html += sol[k]
+      ? `<div class="c" role="gridcell" data-k="${k}">${nums[k] ? `<span class="n">${nums[k]}</span>` : ''}<span class="l"></span></div>`
+      : '<div></div>';
+  }
+  g.innerHTML = html;
+  els = {};
+  g.querySelectorAll('.c').forEach(el => els[el.dataset.k] = el);
+  sizeGrid();
+}
+
+function sizeGrid() {
+  if (!S) return;
+  const {W, H} = S.puz;
+  const gw = $('gw');
+  const availW = gw.clientWidth - 30;
+  const touch = matchMedia('(hover:none)').matches || innerWidth < 900;
+  const h = id => document.querySelector(id)?.offsetHeight || 0;
+  const availH = touch ? Math.max(200, innerHeight - h('#top') - h('.opts') - h('.cb') - h('.kb') - 80) : innerHeight - 260;
+  const cs = Math.max(18, Math.min(48, Math.floor(Math.min(availW / W, availH / H))));
+  $('g').style.setProperty('--cs', cs + 'px');
+}
+
+function clueLabel(w) { return `${w.n}${w.d ? '↓' : '→'}`; }
+
+function buildLists() {
+  const item = i => {
+    const w = S.puz.words[i];
+    return `<li><button id="cl-${i}" data-i="${i}"><b>${w.n}</b><span>${esc(w.c)} (${w.a.length})</span><span class="tag">${ERA[w.e]}</span></button></li>`;
+  };
+  $('la').innerHTML = order.filter(i => S.puz.words[i].d === 0).map(item).join('');
+  $('ld').innerHTML = order.filter(i => S.puz.words[i].d === 1).map(item).join('');
+}
+
+function paint() {
+  const wi = curWord(), w = S.puz.words[wi];
+  const inWord = new Set(cellsOf(w).map(([r, c]) => K(r, c)));
+  const ck = K(S.sel.r, S.sel.c);
+  for (const k in els) {
+    const el = els[k];
+    el.querySelector('.l').textContent = S.ent[k] || '';
+    el.classList.toggle('w', inWord.has(k));
+    el.classList.toggle('cur', k === ck);
+    el.classList.toggle('bad', !!bad[k]);
+    el.classList.toggle('rev', !!S.rev[k]);
+  }
+  $('g').classList.toggle('done', S.done);
+  $('clue').innerHTML = `<span class="num">${clueLabel(w)}</span><span>${esc(w.c)} (${w.a.length})</span><span class="tag">${ERA[w.e]}</span>`;
+  let ok = 0;
+  S.puz.words.forEach((x, i) => {
+    const done = cellsOf(x).every(([r, c]) => S.ent[K(r, c)] === sol[K(r, c)]);
+    if (done) ok++;
+    const b = $('cl-' + i);
+    if (b) { b.classList.toggle('on', i === wi); b.classList.toggle('ok', cellsOf(x).every(filled)); }
+  });
+  $('pg').textContent = `${ok}/${S.puz.words.length}`;
+  $('sz').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === S.size));
+  $('eras').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', S.eras.includes(b.dataset.e)));
+  drawTime();
+}
+
+function drawTime() {
+  const t = S.t | 0;
+  $('tm').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
+
+function setup() {
+  derive();
+  buildGrid();
+  buildLists();
+  $('win').classList.remove('show');
+  paint();
+}
+
+/* ---------- Saisie ---------- */
+function selectWord(i, prefEmpty = true) {
+  const w = S.puz.words[i];
+  const cs = cellsOf(w);
+  const [r, c] = (prefEmpty && cs.find(x => !filled(x))) || cs[0];
+  S.sel = {r, c, d: w.d};
+}
+
+function tap(k) {
+  const [r, c] = k.split(',').map(Number);
+  const ws = cw[k];
+  if (S.sel.r === r && S.sel.c === c) { if (ws[1 - S.sel.d] >= 0) S.sel.d = 1 - S.sel.d; }
+  else S.sel = {r, c, d: ws[S.sel.d] >= 0 ? S.sel.d : 1 - S.sel.d};
+  paint(); save();
+}
+
+function stepWord(dir) {
+  const p = order.indexOf(curWord());
+  selectWord(order[(p + dir + order.length) % order.length]);
+  paint(); save();
+}
+
+function nextUnfilled() {
+  const p = order.indexOf(curWord());
+  for (let s = 1; s <= order.length; s++) {
+    const i = order[(p + s) % order.length];
+    if (!cellsOf(S.puz.words[i]).every(filled)) { selectWord(i); return; }
+  }
+}
+
+function type(ch) {
+  if (S.done) return;
+  const w = S.puz.words[curWord()];
+  const cs = cellsOf(w);
+  const i = cs.findIndex(([r, c]) => r === S.sel.r && c === S.sel.c);
+  const wasFull = cs.every(filled);
+  const k = K(S.sel.r, S.sel.c);
+  if (!S.rev[k]) { S.ent[k] = ch; delete bad[k]; }
+  let nx = null;
+  if (wasFull) nx = cs[i + 1] || null;
+  else nx = cs.slice(i + 1).find(x => !filled(x)) || cs.find(x => !filled(x)) || null;
+  if (nx) { S.sel.r = nx[0]; S.sel.c = nx[1]; }
+  else if (!wasFull) nextUnfilled();
+  paint(); save(); checkWin();
+}
+
+function back() {
+  if (S.done) return;
+  const k = K(S.sel.r, S.sel.c);
+  if (S.ent[k] && !S.rev[k]) { delete S.ent[k]; delete bad[k]; }
+  else {
+    const cs = cellsOf(S.puz.words[curWord()]);
+    const i = cs.findIndex(([r, c]) => r === S.sel.r && c === S.sel.c);
+    if (i > 0) {
+      S.sel.r = cs[i - 1][0]; S.sel.c = cs[i - 1][1];
+      const pk = K(S.sel.r, S.sel.c);
+      if (!S.rev[pk]) { delete S.ent[pk]; delete bad[pk]; }
+    }
+  }
+  paint(); save();
+}
+
+function move(dr, dc) {
+  const d = dr ? 1 : 0;
+  const k = K(S.sel.r, S.sel.c);
+  if (S.sel.d !== d && cw[k][d] >= 0) { S.sel.d = d; paint(); return; }
+  let r = S.sel.r + dr, c = S.sel.c + dc;
+  while (r >= 0 && c >= 0 && r < S.puz.H && c < S.puz.W) {
+    const nk = K(r, c);
+    if (sol[nk]) { S.sel = {r, c, d: cw[nk][d] >= 0 ? d : 1 - d}; break; }
+    r += dr; c += dc;
+  }
+  paint(); save();
+}
+
+function checkWin() {
+  if (S.done) return;
+  for (const k in sol) if (S.ent[k] !== sol[k]) return;
+  S.done = true;
+  const n = Object.keys(S.rev).length;
+  const t = S.t | 0;
+  $('win-p').textContent = `Grille bouclée en ${Math.floor(t / 60)} min ${t % 60} s` + (n ? `, avec ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}.` : ', sans aucun indice. Le GOAT.');
+  $('win').classList.add('show');
+  paint(); save();
+}
+
+let toastT;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function reveal(keys) {
+  for (const k of keys) { if (S.ent[k] !== sol[k]) S.rev[k] = 1; S.ent[k] = sol[k]; delete bad[k]; }
+}
+
+/* ---------- Événements ---------- */
+$('g').addEventListener('click', e => { const el = e.target.closest('.c'); if (el && S) tap(el.dataset.k); });
+$('clue').addEventListener('click', () => { const k = K(S.sel.r, S.sel.c); if (cw[k][1 - S.sel.d] >= 0) { S.sel.d = 1 - S.sel.d; paint(); save(); } });
+$('prev').addEventListener('click', () => stepWord(-1));
+$('next').addEventListener('click', () => stepWord(1));
+for (const id of ['la', 'ld']) $(id).addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  selectWord(+b.dataset.i); paint(); save();
+  if (innerWidth < 900) $('gw').scrollIntoView({block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+});
+
+{
+  const rows = ['AZERTYUIOP', 'QSDFGHJKLM', 'WXCVBN'];
+  $('kb').innerHTML = rows.map((r, i) => `<div class="kr">${[...r].map(ch => `<button data-ch="${ch}">${ch}</button>`).join('')}${i === 2 ? '<button class="wide" data-ch="BK" aria-label="Effacer">⌫</button>' : ''}</div>`).join('');
+  $('kb').addEventListener('click', e => {
+    const b = e.target.closest('button[data-ch]'); if (!b || !S) return;
+    b.dataset.ch === 'BK' ? back() : type(b.dataset.ch);
+  });
+}
+
+addEventListener('keydown', e => {
+  if (!S || e.metaKey || e.ctrlKey || e.altKey) return;
+  if ($('win').classList.contains('show')) return;
+  const tag = document.activeElement?.tagName;
+  const k = e.key;
+  if (/^[a-zA-Z]$/.test(k)) { e.preventDefault(); type(k.toUpperCase()); }
+  else if (k === 'Backspace' || k === 'Delete') { e.preventDefault(); back(); }
+  else if (k === 'ArrowLeft') { e.preventDefault(); move(0, -1); }
+  else if (k === 'ArrowRight') { e.preventDefault(); move(0, 1); }
+  else if (k === 'ArrowUp') { e.preventDefault(); move(-1, 0); }
+  else if (k === 'ArrowDown') { e.preventDefault(); move(1, 0); }
+  else if (k === 'Tab') { e.preventDefault(); stepWord(e.shiftKey ? -1 : 1); }
+  else if (k === ' ' && tag !== 'BUTTON') { e.preventDefault(); $('clue').click(); }
+});
+
+$('new').addEventListener('click', newGame);
+$('win-new').addEventListener('click', newGame);
+
+$('sz').addEventListener('click', e => {
+  const b = e.target.closest('button[data-s]'); if (!b) return;
+  S.size = b.dataset.s;
+  if (!Object.keys(S.ent).length || S.done) newGame();
+  else { paint(); save(); toast('Taille appliquée à la prochaine grille'); }
+});
+$('eras').addEventListener('click', e => {
+  const b = e.target.closest('button[data-e]'); if (!b) return;
+  const e2 = b.dataset.e;
+  const next = S.eras.includes(e2) ? S.eras.filter(x => x !== e2) : [...S.eras, e2];
+  if (!next.length) { toast('Garde au moins une époque'); return; }
+  S.eras = next;
+  if (!Object.keys(S.ent).length || S.done) newGame();
+  else { paint(); save(); toast('Époques appliquées à la prochaine grille'); }
+});
+
+$('chk').addEventListener('click', () => {
+  bad = {};
+  let n = 0;
+  for (const k in S.ent) if (S.ent[k] !== sol[k]) { bad[k] = 1; n++; }
+  paint();
+  toast(n ? `${n} lettre${n > 1 ? 's' : ''} à revoir` : 'Aucune erreur pour l\u2019instant');
+});
+$('hint').addEventListener('click', () => {
+  if (S.done) return;
+  const k = K(S.sel.r, S.sel.c);
+  if (S.ent[k] === sol[k]) {
+    const x = cellsOf(S.puz.words[curWord()]).find(([r, c]) => S.ent[K(r, c)] !== sol[K(r, c)]);
+    if (!x) { toast('Ce mot est déjà juste'); return; }
+    S.sel.r = x[0]; S.sel.c = x[1];
+    reveal([K(x[0], x[1])]);
+  } else reveal([k]);
+  paint(); save(); checkWin();
+});
+$('rword').addEventListener('click', () => {
+  if (S.done) return;
+  reveal(cellsOf(S.puz.words[curWord()]).map(([r, c]) => K(r, c)));
+  paint(); save(); checkWin();
+});
+{
+  let armed = 0, tmr;
+  $('rall').addEventListener('click', () => {
+    if (S.done) return;
+    if (!armed) { armed = 1; $('rall').textContent = 'Sûr ?'; tmr = setTimeout(() => { armed = 0; $('rall').textContent = 'Solution'; }, 3000); return; }
+    clearTimeout(tmr); armed = 0; $('rall').textContent = 'Solution';
+    reveal(Object.keys(sol));
+    paint(); save(); checkWin();
+  });
+}
+
+const ro = new ResizeObserver(sizeGrid);
+ro.observe($('gw'));
+addEventListener('resize', sizeGrid);
+
+setInterval(() => {
+  if (!S || S.done || document.hidden) return;
+  S.t = (S.t | 0) + 1;
+  drawTime();
+  if (S.t % 5 === 0) save();
+}, 1000);
+
+addEventListener('claude:export', e => {
+  if (!S) return;
+  e.detail.setRows('#la', order.map(i => {
+    const w = S.puz.words[i];
+    return {'Numéro': clueLabel(w), 'Définition': w.c, 'Époque': ERA[w.e], 'Saisie': cellsOf(w).map(([r, c]) => S.ent[K(r, c)] || '·').join('')};
+  }));
+});
+
+/* ---------- Démarrage ---------- */
+const valid = d => d && d.puz && Array.isArray(d.puz.words) && d.puz.words.length && d.sel && d.ent;
+function start(d) {
+  let st = valid(d) ? d : null;
+  if (!st) { try { const x = JSON.parse(localStorage.getItem(KEY)); if (valid(x)) st = x; } catch (e) {} }
+  if (st) {
+    S = st; S.rev ||= {}; S.eras ||= ['9','0','1','2']; S.size ||= 'm';
+    derive();
+    if (!cw[K(S.sel.r, S.sel.c)]) selectWord(order[0]);
+    else if (cw[K(S.sel.r, S.sel.c)][S.sel.d] < 0) S.sel.d = 1 - S.sel.d;
+    setup();
+    if (S.done) $('win').classList.remove('show');
+  } else newGame();
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => S);
+hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
