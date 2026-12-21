@@ -6,9 +6,11 @@ n'écrivent rien sur l'eMMC ; toute écriture sur p3 demande de taper `OUI`.
 ## Le plus simple : le programme Windows
 
 1. Mettre `MediaNav-Diag.bat`, `MediaNav-Diag.ps1` et `mnd.sh` dans un même dossier.
-2. Démarrer l'appareil sur p2 (`init=/bin/sh`) jusqu'à l'invite `#`.
-3. **Fermer Tera Term**, puis double-cliquer sur `MediaNav-Diag.bat`.
+2. Brancher le câble série et **fermer Tera Term**.
+3. Double-cliquer sur `MediaNav-Diag.bat`, puis éteindre et rallumer l'autoradio
+   quand le programme le demande.
 
+Il arrête U-Boot et démarre sur p2 tout seul (réglage temporaire, sans `saveenv`).
 Il envoie `mnd.sh` par le port série, vérifie le transfert, lance `diag` et
 enregistre `rapport-medianav-DATE.txt` dans le dossier. Il ne répare rien.
 Les étapes ci-dessous servent à faire la même chose à la main, puis à réparer.

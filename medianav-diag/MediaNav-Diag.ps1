@@ -55,6 +55,71 @@ function Envoyer([string[]]$lignes) {
     Start-Sleep -Milliseconds 500
 }
 
+$invite = '(=>|U-Boot ?>)\s*$'
+
+function Taper([string]$cmd) {
+    # U-Boot n'a pas de contrôle de flux : envoi caractère par caractère
+    foreach ($c in $cmd.ToCharArray()) { $serie.Write([string]$c); Start-Sleep -Milliseconds 2 }
+    [void](Lire)
+    $script:tampon = ''
+    $serie.Write("`r")
+}
+
+function AttendreInvite([int]$secondes) {
+    $fin = (Get-Date).AddSeconds($secondes)
+    while ((Get-Date) -lt $fin) {
+        [void](Lire)
+        if ($script:tampon -match $invite) { return $true }
+        Start-Sleep -Milliseconds 20
+    }
+    return $false
+}
+
+function ShellPret {
+    try { [void](Commande 'true' 3); return $true } catch { return $false }
+}
+
+# Guette l'allumage et arrête U-Boot avant le démarrage normal
+function ArreterUBoot {
+    $script:tampon = ''
+    $fin = (Get-Date).AddMinutes(5)
+    $vu = $false
+    while ((Get-Date) -lt $fin) {
+        [void](Lire)
+        if (-not $vu -and $script:tampon -match 'U-Boot|autoboot') { $vu = $true; Write-Host 'Allumage détecté.' }
+        if ($vu) {
+            if ($script:tampon -match $invite) { return }
+            if ($script:tampon -match 'Starting kernel') {
+                throw "L'autoradio a démarré trop vite. Éteins-le, relance ce programme et recommence."
+            }
+            $serie.Write(' ')
+        }
+        Start-Sleep -Milliseconds 30
+    }
+    if ($vu) { throw "U-Boot n'a pas pu être arrêté. Envoie une photo de cet écran." }
+    throw "Aucun allumage détecté en 5 minutes. Vérifie le câble série et l'alimentation."
+}
+
+# Démarrage temporaire sur p2 : aucun saveenv, rien n'est enregistré
+function DemarrerP2 {
+    $serie.Write([string][char]3)
+    [void](AttendreInvite 2)
+    foreach ($c in 'setenv mmcroot "/dev/mmcblk0p2 rootwait ro init=/bin/sh"', 'mmc dev ${mmcdev}', 'mmc rescan',
+                   'run loadimage', 'setenv zImagesize ${filesize}', 'run loadkeybin', 'run loadfdt',
+                   'run memargs', 'run pstoreargs', 'run mmcargs') {
+        Taper $c
+        if (-not (AttendreInvite 30)) { throw "U-Boot ne répond plus après : $c" }
+    }
+    Taper 'bootz 0x12000000 - 0x18000000'
+    $fin = (Get-Date).AddSeconds(90)
+    while ((Get-Date) -lt $fin) {
+        if (AttendreInvite 4) { throw "U-Boot a refusé de démarrer p2 : $($script:tampon.Trim())" }
+        $serie.Write("`n")
+        if (ShellPret) { return }
+    }
+    throw "p2 n'a pas démarré. Éteins l'autoradio, puis relance ce programme."
+}
+
 $serie = $null
 $code = 1
 try {
@@ -67,14 +132,12 @@ try {
 
     if (-not $Port) {
         $ports = [IO.Ports.SerialPort]::GetPortNames()
-        Write-Host "Ports détectés : $($ports -join ', ')"
-        $Port = Read-Host 'Port à utiliser [COM4]'
-        if (-not $Port) { $Port = 'COM4' }
+        if ($ports.Count -eq 0) { throw 'Aucun port série trouvé : branche le câble USB-série sur le PC.' }
+        if ($ports.Count -eq 1) { $Port = $ports[0] }
+        elseif ($ports -contains 'COM4') { $Port = 'COM4' }
+        else { $Port = Read-Host "Plusieurs ports ($($ports -join ', ')). Lequel utiliser" }
     }
-    if (-not $Mode) {
-        $r = Read-Host '1 = complet, avec lecture de tous les secteurs ; 2 = rapide [1]'
-        if ($r -eq '2') { $Mode = 'rapide' } else { $Mode = 'complet' }
-    }
+    Write-Host "Port utilisé : $Port"
     $option = ''
     if ($Mode -eq 'rapide') { $option = ' rapide' }
 
@@ -82,12 +145,22 @@ try {
     $serie.WriteTimeout = 5000
     try { $serie.Open() } catch { throw "Impossible d'ouvrir $Port : fermer Tera Term et vérifier le câble. ($($_.Exception.Message))" }
 
-    Write-Host 'Recherche du shell de p2...'
-    $serie.Write("`n")
-    Start-Sleep -Milliseconds 500
-    [void](Lire)
-    try { [void](Commande 'true' 5) }
-    catch { throw "L'appareil ne répond pas. Il doit être démarré sur p2 avec init=/bin/sh et afficher une invite #." }
+    Write-Host "Recherche de l'autoradio..."
+    $serie.Write([string][char]3)
+    if (AttendreInvite 2) {
+        DemarrerP2
+    } elseif (-not (ShellPret)) {
+        Write-Host ''
+        Write-Host ">>> Coupe l'alimentation de l'autoradio, attends 5 secondes, puis rallume-le. <<<" -ForegroundColor Yellow
+        Write-Host "    Ensuite, ne touche plus à rien."
+        ArreterUBoot
+        Write-Host 'Démarrage en mode diagnostic...'
+        DemarrerP2
+    }
+    [void](Commande 'mount -t proc proc /proc 2> /dev/null' 15)
+    if ((Commande 'cat /proc/cmdline' 15) -notmatch 'root=/dev/mmcblk0p2') {
+        throw "L'autoradio n'a pas démarré sur p2. Éteins-le, puis relance ce programme."
+    }
 
     $bon = $false
     for ($essai = 1; $essai -le 3 -and -not $bon; $essai++) {
@@ -118,7 +191,8 @@ try {
         Write-Host "$nb problème(s) relevé(s)." -ForegroundColor $couleur
         $code = 0
     }
-    Write-Host "Rapport : $fichier"
+    Write-Host "TERMINÉ. Envoie ce fichier : $fichier" -ForegroundColor Cyan
+    if ($env:OS -eq 'Windows_NT') { Start-Process explorer.exe "/select,`"$fichier`"" }
 } catch {
     Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
 } finally {
