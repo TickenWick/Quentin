@@ -375,9 +375,9 @@ reset();
 // first points are gentle and the late game keeps tightening).
 const lerp = (a, b, k) => a + (b - a) * k;
 function diff() { const k = Math.min(1, score / 70); return k * k * (3 - 2 * k); }
-function gapSize() { return lerp(270, 150, diff()); }           // opening between pylons
+function gapSize() { return lerp(320, 150, diff()); }           // opening between pylons
 function flySpeed() { return lerp(200, 395, diff()); }          // scroll speed
-function spacing() { return lerp(350, 225, diff()); }           // distance between pylons
+function spacing() { return lerp(380, 225, diff()); }           // distance between pylons
 // levels: a banner when crossing each step
 const LEVELS = [0, 8, 18, 30, 45, 60, 80];
 const levelOf = sc => LEVELS.filter(v => sc >= v).length;
@@ -420,7 +420,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 15;
+const VERSION = 16;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
