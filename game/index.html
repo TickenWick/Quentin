@@ -63,8 +63,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="play">Décoller</button>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
   <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="vib">Vibrations : activées</button></div>
-  <button class="ghost" id="test">Tester son et vibration</button>
-  <p id="diag" style="font-size:13px;opacity:.8"></p>
+
 </div>
 
 <div class="ui hide" id="over">
@@ -135,56 +134,85 @@ function wavURL(sec, fn) {
 // media player, so the game's sounds aren't cut by silent mode.
 const keepAlive = new Audio(wavURL(1, () => 0));
 keepAlive.loop = true; keepAlive.setAttribute('playsinline', '');
-const beepURL = wavURL(.25, t => Math.sin(t * 880 * 6.283) * Math.max(0, 1 - t * 4));
 function unlockAudio() {
   if (!soundOn) return;
-  if (keepAlive.paused && !document.hidden) keepAlive.play().catch(() => {});
+  if (!nativeHaptic && keepAlive.paused && !document.hidden) keepAlive.play().catch(() => {});
   const a = audio(); if (!a) return;
   if (!unlocked || a.state !== 'running') {
     try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); unlocked = true; } catch {}
   }
 }
-function tone(f1, f2, dur, type = 'sine', vol = .18, delay = 0) {
-  const a = audio(); if (!a) return;
-  const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
-  o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
-  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
-  o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
+// Echo bus: a delay line with feedback through a low-pass filter gives the
+// "space" tail (each repeat softer and darker).
+let echo = null, noiseBuf = null;
+function echoBus(a) {
+  if (!echo) {
+    echo = a.createDelay(1); echo.delayTime.value = .21;
+    const fb = a.createGain(), lp = a.createBiquadFilter(), wet = a.createGain();
+    fb.gain.value = .42; lp.type = 'lowpass'; lp.frequency.value = 2400; wet.gain.value = .6;
+    echo.connect(lp).connect(fb).connect(echo); lp.connect(wet).connect(a.destination);
+  }
+  return echo;
 }
+// One synth voice: pitch glide, soft attack, optional detune and vibrato, optional echo.
+function tone(f1, f2, dur, type = 'sine', vol = .18, delay = 0, o = {}) {
+  const a = audio(); if (!a) return;
+  const t = a.currentTime + delay, osc = a.createOscillator(), g = a.createGain();
+  osc.type = type; osc.detune.value = o.detune || 0;
+  osc.frequency.setValueAtTime(f1, t); osc.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  if (o.vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = o.vib; lg.gain.value = f1 * .02; l.connect(lg).connect(osc.frequency); l.start(t); l.stop(t + dur + .05); }
+  const att = o.attack || .005;
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  osc.connect(g).connect(a.destination);
+  if (o.space) g.connect(echoBus(a));
+  osc.start(t); osc.stop(t + dur + .05);
+}
+// Filtered white-noise sweep: the "whoosh" of flying through the gate.
+function whoosh(from, to, dur, vol, delay = 0) {
+  const a = audio(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = a.currentTime + delay, n = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  n.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 3;
+  f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * .4); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  n.connect(f).connect(g).connect(a.destination); g.connect(echoBus(a));
+  n.start(t); n.stop(t + dur + .05);
+}
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];        // major pentatonic, in semitones
+const note = (base, step) => base * 2 ** (SCALE[Math.min(step, SCALE.length - 1)] / 12);
 const sfx = {
-  flap: () => tone(320, 620, .12, 'triangle', .12),
-  score: () => { tone(880, 1320, .09, 'square', .05); },
-  perfect: n => { tone(660 + n * 60, 1400 + n * 80, .14, 'square', .06); tone(990 + n * 60, 1800, .12, 'sine', .08, .06); },
-  orb: () => { tone(1200, 1800, .08, 'sine', .12); tone(1600, 2400, .1, 'sine', .08, .05); },
-  power: () => { [0, .07, .14].forEach((d, i) => tone(500 + i * 250, 900 + i * 300, .12, 'triangle', .1, d)); },
-  shield: () => tone(300, 90, .35, 'sawtooth', .12),
+  flap: () => tone(320, 620, .12, 'triangle', .1),
+  // passing a gate: warp whoosh + two detuned sines rising together + a far-off ping
+  score: () => {
+    whoosh(500, 3200, .35, .22);
+    tone(392, 784, .5, 'sine', .07, 0, { attack: .04, space: true });
+    tone(392, 784, .5, 'sine', .07, 0, { attack: .04, detune: 14, space: true });
+    tone(1568, 1568, .35, 'sine', .035, .12, { vib: 6, space: true });
+  },
+  // perfect pass: same warp, plus a twinkling chord that climbs with the combo and a deep "bwom"
+  perfect: n => {
+    whoosh(400, 4500, .4, .26);
+    tone(110, 55, .6, 'sine', .16, 0, { attack: .01 });
+    const base = 392;
+    [0, 2, 4].forEach((k, i) => tone(note(base, n + k), note(base, n + k) * 1.005, .55, 'triangle', .06, i * .07, { attack: .01, vib: 7, space: true }));
+    tone(note(base * 2, n + 4), note(base * 4, n + 4), .25, 'sine', .04, .2, { space: true });
+  },
+  orb: () => { tone(1200, 1800, .08, 'sine', .12); tone(1600, 2400, .12, 'sine', .07, .05, { space: true }); },
+  power: () => { [0, .07, .14].forEach((d, i) => tone(500 + i * 250, 900 + i * 300, .14, 'triangle', .1, d, { space: true })); },
+  shield: () => { tone(300, 90, .35, 'sawtooth', .12); whoosh(3000, 300, .4, .2); },
   crash: () => { tone(200, 40, .5, 'sawtooth', .2); tone(90, 30, .6, 'square', .12, .05); }
 };
-// Haptics: Android uses vibrate(); iOS 18+ Safari has no vibrate(), but toggling a
-// native <input switch> plays the system haptic, so click its label instead.
-const hapt = { click() {
-  const l = document.createElement('label'), i = document.createElement('input');
-  i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i); l.ariaHidden = 'true';
-  l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
-  document.body.appendChild(l); l.click(); l.remove();
-} };
-
-// iOS only plays the haptic during a gesture that counts (touchend / click),
-// and a tap's pointerdown doesn't count. So a request made outside one waits
-// for the finger to lift (a few hundredths of a second later).
-let hapticWaiting = 0;
-const buzz = ms => {
-  try { if (navigator.vibrate) return navigator.vibrate(ms); } catch {}
-  if (navigator.userActivation?.isActive) { try { hapt.click(); } catch {} }
-  else hapticWaiting = performance.now();
+// Haptics. In the iPhone app (WKWebView) the native side receives the kind and
+// plays a real iOS haptic. Android browsers use vibrate(). Safari on iPhone can't.
+const nativeHaptic = window.webkit?.messageHandlers?.haptic;
+const canBuzz = !!(nativeHaptic || navigator.vibrate);
+const buzz = (ms, kind = 'tap') => {
+  if (!hapticsOn) return;
+  try { if (nativeHaptic) return nativeHaptic.postMessage(kind); } catch {}
+  try { navigator.vibrate && navigator.vibrate(ms); } catch {}
 };
-function flushHaptic() {
-  const due = hapticWaiting && performance.now() - hapticWaiting < 600;
-  hapticWaiting = 0;                     // clear first: hapt.click() fires a click that comes back here
-  if (due) { try { hapt.click(); } catch {} }
-}
 for (const ev of ['touchend', 'pointerup', 'click', 'keydown'])
-  addEventListener(ev, () => { unlockAudio(); flushHaptic(); }, { passive: true });
+  addEventListener(ev, unlockAudio, { passive: true });
 
 // ---------- resize ----------
 function resize() {
@@ -264,7 +292,7 @@ function floater(text, x, y, col) { floaters.push({ text, x, y, life: 1, col });
 // ---------- input ----------
 function flap() {
   if (state === 'play') {
-    drone.vy = -545; drone.thrust = 1; sfx.flap(); if (hapticsOn) buzz(8);
+    drone.vy = -545; drone.thrust = 1; sfx.flap(); buzz(8, 'flap');
     burst(drone.x - 10, drone.y + 14, '#ffb35c', 6, 120, .35);
   }
 }
@@ -278,7 +306,7 @@ function start() {
 }
 function gameOver() {
   state = 'over'; shake = reduced ? 0 : 18; flash = 1;
-  sfx.crash(); hapticsOn && buzz([40, 30, 80]);
+  sfx.crash(); buzz([40, 30, 80], 'crash');
   burst(drone.x, drone.y, '#ff6f59', 40, 420, 1); burst(drone.x, drone.y, '#5cf2c8', 20, 300, .8);
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
@@ -328,28 +356,8 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { tog
 $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
 const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'activées' : 'coupées');
 vibLabel();
-$('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('haptics', hapticsOn); vibLabel(); if (hapticsOn) buzz(10); });
-const VERSION = 'v5';
-$('diag').textContent = 'Version ' + VERSION;
-$('test').addEventListener('click', () => {
-  // all three directly inside the tap, which iOS always allows
-  const wasOn = soundOn; soundOn = true;
-  unlockAudio(); sfx.power();
-  const el = new Audio(beepURL); el.play().catch(e => el.err = e.name);
-  try { hapt.click(); } catch {}
-  if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
-  soundOn = wasOn;
-  setTimeout(() => {
-    $('diag').textContent = [
-      'Version ' + VERSION,
-      'son du jeu : ' + (ac ? ac.state : 'aucun'),
-      'bip : ' + (el.err ? 'bloqué (' + el.err + ')' : 'ok'),
-      'mode silencieux contourné : ' + (navigator.audioSession ? 'oui' : 'non') + (keepAlive.paused ? '' : ' +'),
-      'app installée : ' + (navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'oui' : 'non'),
-      (navigator.userAgent.match(/OS (\d+[_\d]*)/) || ['', '?'])[1].replace(/_/g, '.').replace(/^/, 'iOS ')
-    ].join(' · ');
-  }, 400);
-});
+$('vib').hidden = !canBuzz;
+$('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('haptics', hapticsOn); vibLabel(); buzz(10, 'perfect'); });
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
 
@@ -386,7 +394,7 @@ function update(dt) {
       if (p.moving) { p.ph += d * 1.8; p.cy = p.base + Math.sin(p.ph) * p.amp; }
       const top = p.cy - p.g / 2, bot = p.cy + p.g / 2;
       if (!p.hit && invuln <= 0 && (circleRect(drone.x, drone.y, drone.r - 3, p.x, -50, p.w, top + 50) || circleRect(drone.x, drone.y, drone.r - 3, p.x, bot, p.w, H))) {
-        if (shieldOn) { shieldOn = false; invuln = 1.1; p.hit = true; sfx.shield(); hapticsOn && buzz(30); burst(drone.x, drone.y, '#58a6ff', 30, 320, .7); floater('Bouclier !', drone.x, drone.y - 40, '#58a6ff'); shake = reduced ? 0 : 8; }
+        if (shieldOn) { shieldOn = false; invuln = 1.1; p.hit = true; sfx.shield(); buzz(30, 'shield'); burst(drone.x, drone.y, '#58a6ff', 30, 320, .7); floater('Bouclier !', drone.x, drone.y - 40, '#58a6ff'); shake = reduced ? 0 : 8; }
         else return gameOver();
       }
       if (!p.passed && p.x + p.w < drone.x) {
@@ -395,7 +403,7 @@ function update(dt) {
         if (off < p.g * .16) {
           combo++; bestCombo = Math.max(bestCombo, combo);
           const bonus = combo >= 3 ? 1 : 0; score += bonus;
-          sfx.perfect(Math.min(combo, 8)); hapticsOn && buzz(10);
+          sfx.perfect(Math.min(combo, 8)); buzz(10, 'perfect');
           floater(combo > 1 ? 'Parfait x' + combo + (bonus ? '  +1' : '') : 'Parfait', drone.x + 20, drone.y - 36, '#5cf2c8');
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
