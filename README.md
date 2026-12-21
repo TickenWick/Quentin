@@ -1,6 +1,6 @@
 # Mots fléchés modernes
 
-Jeu de mots fléchés en français avec plus de 1 000 expressions et mots d'argot des années 80 à aujourd'hui.
+Jeu de mots fléchés en français avec plus de 1 000 expressions, en français ou anglicismes courants et mots d'argot des années 80 à aujourd'hui.
 Les grilles sont générées automatiquement. Tout tient dans `index.html` : ouvre-le dans Safari sur iPhone.
 
 - Définitions dans les cases, avec flèches droites et coudées
