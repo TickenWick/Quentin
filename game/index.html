@@ -20,6 +20,9 @@
 html,body{margin:0;height:100%;background:var(--violet);overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{color:var(--ink);font:16px/1.4 "Chakra Petch",system-ui,sans-serif}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#tap{position:fixed;inset:0;display:block;cursor:pointer}
+#tap input{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:.01;margin:0;pointer-events:none}
+#ver{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 6px);right:12px;font-size:13px;opacity:.5;pointer-events:none}
 .ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);text-align:center;pointer-events:none;transition:opacity .25s}
 .ui.hide{opacity:0;visibility:hidden}
 .ui>*{pointer-events:auto}
@@ -50,6 +53,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </head>
 <body>
 <canvas id="c"></canvas>
+<label id="tap" aria-label="Voler"><input type="checkbox" switch id="tapSwitch" tabindex="-1" aria-hidden="true"></label>
+<span id="ver"></span>
 <button id="pause" aria-label="Pause">II</button>
 
 <div class="ui" id="menu">
@@ -267,14 +272,26 @@ setInterval(() => {
   if (cut !== mCut) { mCut = cut; musicBus(a); mFilter.frequency.setTargetAtTime(cut, a.currentTime, .15); }
 }, 25);
 
-// Haptics. In the iPhone app (WKWebView) the native side receives the kind and
-// plays a real iOS haptic. Android browsers use vibrate(). Safari on iPhone can't.
+// Haptics.
+// - iPhone app (WKWebView): the native side plays a real haptic.
+// - Android browsers: vibrate().
+// - Safari on iPhone has no vibration API, but iOS 18+ plays the system haptic when
+//   a switch (<input type=checkbox switch>) is toggled. The whole play area is a
+//   <label> around such a switch, so each tap of the finger toggles it for real.
+//   Events away from a tap (perfect pass, crash) try a programmatic toggle too.
 const nativeHaptic = window.webkit?.messageHandlers?.haptic;
-const canBuzz = !!(nativeHaptic || navigator.vibrate);
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+const canBuzz = !!(nativeHaptic || navigator.vibrate || isIOS);
+function switchTick() {
+  const l = document.createElement('label'), i = document.createElement('input');
+  i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i); l.ariaHidden = 'true'; l.style.display = 'none';
+  document.head.appendChild(l); l.click(); l.remove();
+}
 const buzz = (ms, kind = 'tap') => {
   if (!hapticsOn) return;
   try { if (nativeHaptic) return nativeHaptic.postMessage(kind); } catch {}
-  try { navigator.vibrate && navigator.vibrate(ms); } catch {}
+  try { if (navigator.vibrate) return navigator.vibrate(ms); } catch {}
+  if (isIOS && kind !== 'flap') try { switchTick(); } catch {}   // flap: the finger's own toggle does it
 };
 for (const ev of ['touchend', 'pointerup', 'click', 'keydown'])
   addEventListener(ev, unlockAudio, { passive: true });
@@ -361,7 +378,28 @@ function flap() {
     burst(drone.x - 10, drone.y + 14, '#ffb35c', 6, 120, .35);
   }
 }
+// ---------- automatic update (online version) ----------
+// The installed iPhone app keeps old pages in its cache. On launch, on return to
+// the app and every 5 minutes, fetch the live page with no cache; if its VERSION
+// is newer, reload on a fresh URL, but never in the middle of a game.
+const VERSION = 8;
+$('ver').textContent = 'v' + VERSION;
+let pendingUpdate = 0;
+async function checkUpdate() {
+  if (!/\.github\.io$/.test(location.hostname)) return;
+  try {
+    const t = await (await fetch(location.pathname + '?check=' + Date.now(), { cache: 'no-store' })).text();
+    const v = +(t.match(/const VERSION = (\d+);/) || [])[1];
+    const tried = +(new URLSearchParams(location.search).get('v') || 0);
+    if (v > VERSION && v > tried) { pendingUpdate = v; if (state === 'menu') applyUpdate(); }
+  } catch {}
+}
+function applyUpdate() { if (pendingUpdate) { location.replace(location.pathname + '?v=' + pendingUpdate); return true; } }
+checkUpdate(); setInterval(checkUpdate, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
 function start() {
+  if (applyUpdate()) return;
   reset(); state = 'play';
   drone.x = W * .3;
   $('menu').classList.add('hide'); $('over').classList.add('hide'); $('paused').classList.add('hide');
@@ -394,7 +432,10 @@ function togglePause(force) {
 
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
-cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (state === 'play') flap(); });
+const tap = $('tap');
+tap.addEventListener('pointerdown', () => { audio(); if (state === 'play') flap(); });
+// the click that follows each tap toggles the switch (= haptic); block it when vibrations are off
+tap.addEventListener('click', e => { if (!hapticsOn || state !== 'play') e.preventDefault(); });
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'ArrowUp') {
     e.preventDefault();
@@ -408,6 +449,7 @@ $('play').addEventListener('click', () => { audio(); start(); });
 $('again').addEventListener('click', () => { audio(); start(); });
 // "Quitter": back to the title screen (a web app can't close itself on iPhone)
 function quit() {
+  if (applyUpdate()) return;
   reset(); state = 'menu'; flash = 0; shake = 0;
   $('over').classList.add('hide'); $('paused').classList.add('hide'); $('pause').style.display = 'none';
   showBest(); $('menu').classList.remove('hide');
