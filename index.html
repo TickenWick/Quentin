@@ -71,8 +71,8 @@ details[open] summary::after{content:"▴"}
 .q span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lc);overflow:hidden}
 .q+.q{border-top:1px solid var(--line)}
 .q.on{background:var(--clueon)}
-.ar{position:absolute;width:12px;height:12px;color:var(--ink);pointer-events:none;z-index:3}
-.ar svg{display:block;width:12px;height:12px;overflow:visible}
+.ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--ink);overflow:visible}
+.L.cur .ar{color:#fff}
 .g.done .L{background:light-dark(#c6f6c6,#25523a);color:var(--ink)}
 #kbd{position:absolute;opacity:0;caret-color:transparent;color:transparent;background:transparent;border:0;padding:0;margin:0;font-size:16px;pointer-events:none;z-index:0}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:14px}
@@ -470,7 +470,7 @@ const DICT = [];
    Chaque mot a une case définition juste avant lui (flèche droite ou bas),
    ou juste au-dessus / à gauche de sa première lettre (flèche coudée).
    Une case définition contient au plus deux définitions. */
-const ORDER = {R:0, RD:1, DR:2, D:3};
+const ORDER = {RD:0, R:1, DR:2, D:3};
 function generate(pool, W, H, level) {
   let best = null, bestScore = -Infinity;
   const t0 = performance.now();
@@ -607,36 +607,35 @@ function newGame() {
 }
 
 /* ---------- Rendu ---------- */
-const ARROWS = {
-  R:  '<svg viewBox="0 0 12 12"><path d="M3 2 L10 6 L3 10 Z" fill="currentColor"/></svg>',
-  D:  '<svg viewBox="0 0 12 12"><path d="M2 3 L6 10 L10 3 Z" fill="currentColor"/></svg>',
-  DR: '<svg viewBox="0 0 12 12"><path d="M2 0 V7 H8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7 4 L11 7 L7 10 Z" fill="currentColor"/></svg>',
-  RD: '<svg viewBox="0 0 12 12"><path d="M0 2 H7 V8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 7 L7 11 L10 7 Z" fill="currentColor"/></svg>'
-};
-function arrowPos(w, list) {
-  const right = w.ct === 'R' || w.ct === 'RD';
-  const n = w.cn, sameEdge = list.filter(i => { const t = S.puz.words[i].ct; return (t === 'R' || t === 'RD') === right; });
-  if (right) {
-    const y = n === 1 ? 50 : (w.ci === 0 ? 25 : 75);
-    return w.ct === 'R' ? `right:-7px;top:calc(${y}% - 6px)` : `right:-9px;top:calc(${y}% - 2px)`;
-  }
-  const x = sameEdge.length === 1 ? 50 : (sameEdge.indexOf(S.puz.words.indexOf(w)) === 0 ? 28 : 72);
-  return w.ct === 'D' ? `bottom:-7px;left:calc(${x}% - 6px)` : `bottom:-9px;left:calc(${x}% - 2px)`;
+/* Flèches dessinées dans la première case du mot (repère 0-100) :
+   R  = définition à gauche, mot vers la droite    D  = définition au-dessus, mot vers le bas
+   RD = définition à gauche, mot vers le bas       DR = définition au-dessus, mot vers la droite */
+function arrowSvg(types) {
+  const has = t => types.includes(t);
+  const st = 'fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"';
+  let p = '';
+  if (has('RD')) { const y = 16; p += `<path d="M0 ${y} H28 V${y + 20}" ${st}/><path d="M19 ${y + 18} L28 ${y + 31} L37 ${y + 18} Z" fill="currentColor"/>`; }
+  if (has('R'))  { const y = has('RD') ? 72 : 50; p += `<path d="M0 ${y - 9} L14 ${y} L0 ${y + 9} Z" fill="currentColor"/>`; }
+  const drx = has('RD') ? 52 : 16;
+  if (has('DR')) { const x = drx; p += `<path d="M${x} 0 V28 H${x + 20}" ${st}/><path d="M${x + 18} 19 L${x + 31} 28 L${x + 18} 37 Z" fill="currentColor"/>`; }
+  if (has('D'))  { const x = has('DR') ? (has('RD') ? 90 : 76) : 50; p += `<path d="M${x - 9} 0 L${x} 14 L${x + 9} 0 Z" fill="currentColor"/>`; }
+  return `<svg class="ar" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${p}</svg>`;
 }
 
 function buildGrid() {
   const {W, H, words} = S.puz;
   const g = $('g');
   g.style.setProperty('--w', W);
+  const tg = {};
+  for (const w of words) (tg[cellsOf(w)[0]] ||= []).push(w.ct);
   let html = '';
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const k = K(r, c);
-    if (sol[k]) html += `<div class="c L" data-k="${k}"></div>`;
+    if (sol[k]) html += `<div class="c L" data-k="${k}"><span class="l"></span>${tg[k] ? arrowSvg(tg[k]) : ''}</div>`;
     else if (clueAt[k]) {
       const list = clueAt[k];
       html += `<div class="c C" data-k="${k}" style="--lc:var(--lc${list.length})">` +
         list.map(i => `<div class="q" data-w="${i}"><span>${esc(words[i].c)}</span></div>`).join('') +
-        list.map(i => `<i class="ar" style="${arrowPos(words[i], list)}">${ARROWS[words[i].ct]}</i>`).join('') +
         '</div>';
     } else html += '<div class="c X"></div>';
   }
@@ -671,7 +670,7 @@ function paint() {
   const auto = LEVELS[S.level].auto;
   for (const k in els) {
     const el = els[k];
-    el.textContent = S.ent[k] || '';
+    el.firstChild.textContent = S.ent[k] || '';
     el.classList.toggle('w', inWord.has(k));
     el.classList.toggle('cur', k === ck);
     el.classList.toggle('bad', !!(bad[k] || (auto && S.ent[k] && S.ent[k] !== sol[k])));
