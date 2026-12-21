@@ -63,6 +63,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <button id="play">Décoller</button>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
   <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="vib">Vibrations : activées</button></div>
+  <button class="ghost" id="test">Tester son et vibration</button>
+  <p id="diag" style="font-size:13px;opacity:.8"></p>
 </div>
 
 <div class="ui hide" id="over">
@@ -118,7 +120,25 @@ function audio() {
 }
 // iOS only starts audio inside a real gesture (touchend / click, not touchstart):
 // play one silent sample there so later sounds are allowed.
+// Build a small WAV file in memory (8-bit mono). Used for the silent keep-alive
+// track and for the test beep.
+function wavURL(sec, fn) {
+  const rate = 22050, n = Math.floor(rate * sec), b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const str = (o, t) => [...t].forEach((c, i) => b[o + i] = c.charCodeAt(0));
+  str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, 'data'); v.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b[44 + i] = 128 + Math.round(fn(i / rate) * 100);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+// iOS trick: while an <audio> element plays (here: silence), the page counts as a
+// media player, so the game's sounds aren't cut by silent mode.
+const keepAlive = new Audio(wavURL(1, () => 0));
+keepAlive.loop = true; keepAlive.setAttribute('playsinline', '');
+const beepURL = wavURL(.25, t => Math.sin(t * 880 * 6.283) * Math.max(0, 1 - t * 4));
 function unlockAudio() {
+  if (!soundOn) return;
+  if (keepAlive.paused && !document.hidden) keepAlive.play().catch(() => {});
   const a = audio(); if (!a) return;
   if (!unlocked || a.state !== 'running') {
     try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); unlocked = true; } catch {}
@@ -142,10 +162,13 @@ const sfx = {
 };
 // Haptics: Android uses vibrate(); iOS 18+ Safari has no vibrate(), but toggling a
 // native <input switch> plays the system haptic, so click its label instead.
-const hapt = document.createElement('label');
-hapt.innerHTML = '<input type="checkbox" switch>';
-hapt.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
-document.body.appendChild(hapt);
+const hapt = { click() {
+  const l = document.createElement('label'), i = document.createElement('input');
+  i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i); l.ariaHidden = 'true';
+  l.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
+  document.body.appendChild(l); l.click(); l.remove();
+} };
+
 // iOS only plays the haptic during a gesture that counts (touchend / click),
 // and a tap's pointerdown doesn't count. So a request made outside one waits
 // for the finger to lift (a few hundredths of a second later).
@@ -301,11 +324,32 @@ $('quit2').addEventListener('click', quit);
 $('resume').addEventListener('click', () => togglePause(false));
 $('pause').addEventListener('click', e => { e.stopPropagation(); togglePause(true); });
 $('sound').addEventListener('click', () => { soundOn = !soundOn; store.set('sound', soundOn); $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé'); if (soundOn) sfx.orb(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) togglePause(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { togglePause(true); keepAlive.pause(); } });
 $('sound').textContent = 'Son : ' + (soundOn ? 'activé' : 'coupé');
 const vibLabel = () => $('vib').textContent = 'Vibrations : ' + (hapticsOn ? 'activées' : 'coupées');
 vibLabel();
 $('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('haptics', hapticsOn); vibLabel(); if (hapticsOn) buzz(10); });
+const VERSION = 'v5';
+$('diag').textContent = 'Version ' + VERSION;
+$('test').addEventListener('click', () => {
+  // all three directly inside the tap, which iOS always allows
+  const wasOn = soundOn; soundOn = true;
+  unlockAudio(); sfx.power();
+  const el = new Audio(beepURL); el.play().catch(e => el.err = e.name);
+  try { hapt.click(); } catch {}
+  if (navigator.vibrate) try { navigator.vibrate(60); } catch {}
+  soundOn = wasOn;
+  setTimeout(() => {
+    $('diag').textContent = [
+      'Version ' + VERSION,
+      'son du jeu : ' + (ac ? ac.state : 'aucun'),
+      'bip : ' + (el.err ? 'bloqué (' + el.err + ')' : 'ok'),
+      'mode silencieux contourné : ' + (navigator.audioSession ? 'oui' : 'non') + (keepAlive.paused ? '' : ' +'),
+      'app installée : ' + (navigator.standalone || matchMedia('(display-mode: standalone)').matches ? 'oui' : 'non'),
+      (navigator.userAgent.match(/OS (\d+[_\d]*)/) || ['', '?'])[1].replace(/_/g, '.').replace(/^/, 'iOS ')
+    ].join(' · ');
+  }, 400);
+});
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
 
