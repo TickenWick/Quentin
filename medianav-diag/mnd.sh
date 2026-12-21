@@ -295,7 +295,7 @@ compare() {
   echo "== Comparaison avec le donneur ${D:-/}"
   have find || { info "find absent, comparaison sautee"; return; }
   nm=0
-  for d in bin sbin lib usr; do
+  for d in bin sbin lib usr app; do
     [ -d "$D/$d" ] && find "$D/$d/" ! -type d
   done > "$W.all"
   while read -r f; do
@@ -306,7 +306,7 @@ compare() {
   [ $nm -eq 0 ] && ok "rien ne manque" || bad "$nm fichiers du donneur manquent sur p3 (liste : $W.missing)"
   info "un ecart est normal si p2 et p3 ne sont pas la meme version"
   ne=0
-  for d in bin sbin lib usr; do
+  for d in bin sbin lib usr app; do
     [ -d "$M/$d" ] && find "$M/$d/" -type f -size 0
   done > "$W.all"
   while read -r f; do

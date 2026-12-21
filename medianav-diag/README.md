@@ -40,7 +40,7 @@ Dans les deux cas, contrôler le transfert :
 cksum /dev/mnd.sh
 ```
 
-Résultat attendu : `1682484049 18411`. Sinon, recommencer le transfert. `/dev` est en RAM :
+Résultat attendu : `1188769373 18419`. Sinon, recommencer le transfert. `/dev` est en RAM :
 le script est à renvoyer après chaque redémarrage.
 
 ## 2. Diagnostiquer

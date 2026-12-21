@@ -56,7 +56,7 @@ function Envoyer([string[]]$lignes) {
     Start-Sleep -Milliseconds 500
 }
 
-$invite = '(=>|U-Boot[^\r\n]{0,20}[>#])\s*$'
+$script:invite = '(=>|U-Boot[^\r\n]{0,20}[>#])\s*$'
 
 function Taper([string]$cmd) {
     # U-Boot n'a pas de contrôle de flux : envoi caractère par caractère
@@ -80,39 +80,62 @@ function ShellPret {
     try { [void](Commande 'true' 3); return $true } catch { return $false }
 }
 
-# Envoie des touches en continu, avant même l'allumage : le délai d'U-Boot peut être nul
+# Invite inconnue : la même ligne courte répétée à chaque Entrée
+function ApprendreInvite {
+    $l = $script:tampon.Replace("`r", '').Split("`n")
+    if ($l.Count -lt 8) { return $false }
+    $d = $l[-1]
+    if ($d.Trim().Length -lt 1 -or $d.Length -gt 40) { return $false }
+    for ($k = 2; $k -le 6; $k++) { if ($l[-$k] -ne $d) { return $false } }
+    $script:invite = [regex]::Escape($d.TrimEnd()) + '\s*$'
+    return $true
+}
+
+# Laisse passer les réponses aux Entrée déjà envoyées
+function Vider {
+    $calme = Get-Date
+    while (((Get-Date) - $calme).TotalMilliseconds -lt 700) {
+        if (Lire) { $calme = Get-Date } else { Start-Sleep -Milliseconds 20 }
+    }
+}
+
+# Entrée maintenue dès avant l'allumage, et aucune autre touche
 function ArreterUBoot {
-    $touches = ' ', "`r", [string][char]3
-    for ($essai = 1; $essai -le 6; $essai++) {
+    for ($essai = 1; $essai -le 3; $essai++) {
         $script:tampon = ''
         $vu = $false
         $rate = $false
-        $i = 0
         $fin = (Get-Date).AddMinutes(5)
         while (-not $rate -and (Get-Date) -lt $fin) {
-            $serie.Write($touches[$i++ % 3])
-            Start-Sleep -Milliseconds 5
+            $serie.Write("`r")
+            Start-Sleep -Milliseconds 15
             [void](Lire)
             if (-not $vu -and $script:tampon -match 'U-Boot|autoboot') { $vu = $true; Write-Host 'Allumage détecté.' }
-            if ($script:tampon -match $invite) { return }
-            if ($script:tampon -match 'Starting kernel') { $rate = $true }
+            if ($vu -and ($script:tampon -match $invite -or (ApprendreInvite))) { Vider; return }
+            if ($script:tampon -match 'Starting kernel|Booting Linux') { $rate = $true }
             if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
         }
         if (-not $rate) {
             if ($vu) { throw "U-Boot n'a pas pu être arrêté." }
             throw "Aucun allumage détecté en 5 minutes. Vérifie le câble série et l'alimentation."
         }
-        if ($essai -lt 6) {
-            Write-Host ">>> Raté (essai $essai sur 6). Coupe encore l'alimentation 5 secondes, puis rallume. <<<" -ForegroundColor Yellow
+        if ($essai -lt 3) {
+            Write-Host ">>> Raté (essai $essai sur 3). Coupe encore l'alimentation 5 secondes, puis rallume. <<<" -ForegroundColor Yellow
         }
     }
-    throw "U-Boot n'a pas pu être arrêté après 6 essais."
+    Write-Host 'Enregistrement du démarrage pendant 30 secondes...'
+    $fin = (Get-Date).AddSeconds(30)
+    while ((Get-Date) -lt $fin) { [void](Lire); Start-Sleep -Milliseconds 20 }
+    throw "U-Boot n'a pas pu être arrêté après 3 essais."
 }
 
 # Démarrage temporaire sur p2 : aucun saveenv, rien n'est enregistré
 function DemarrerP2 {
     $serie.Write([string][char]3)
     [void](AttendreInvite 2)
+    Taper 'printenv'          # lecture seule : montre quel système est choisi au démarrage
+    Vider
+    $script:env_uboot = $script:tampon
     foreach ($c in 'setenv mmcroot "/dev/mmcblk0p2 rootwait ro init=/bin/sh"', 'mmc dev ${mmcdev}', 'mmc rescan',
                    'run loadimage', 'setenv zImagesize ${filesize}', 'run loadkeybin', 'run loadfdt',
                    'run memargs', 'run pstoreargs', 'run mmcargs') {
@@ -129,6 +152,7 @@ function DemarrerP2 {
     throw "p2 n'a pas démarré. Éteins l'autoradio, puis relance ce programme."
 }
 
+$script:env_uboot = ''
 $serie = $null
 $code = 1
 try {
@@ -154,6 +178,8 @@ try {
     $serie.WriteTimeout = 5000
     try { $serie.Open() } catch { throw "Impossible d'ouvrir $Port : fermer Tera Term et vérifier le câble. ($($_.Exception.Message))" }
 
+    # comme Tera Term ; certains adaptateurs ne gèrent pas ces signaux
+    try { $serie.DtrEnable = $true; $serie.RtsEnable = $true } catch { }
     Write-Host "Recherche de l'autoradio..."
     $serie.Write([string][char]3)
     if (AttendreInvite 2) {
@@ -182,10 +208,14 @@ try {
 
     [void](Commande 'umount /dev/p3 2> /dev/null' 15)
     $rapport = Commande "sh /dev/mnd.sh diag$option" 300 $true
-    foreach ($c in 'cat /proc/cmdline', 'cat /proc/partitions', 'cat /proc/mounts', 'cat /etc/issue /etc/version',
+    if ($script:env_uboot) { $rapport += "`n--- printenv`n" + $script:env_uboot }
+    [void](Commande 'mkdir /dev/p3 2> /dev/null; mount -t ext4 -o ro,noload /dev/mmcblk0p3 /dev/p3' 20)
+    foreach ($c in 'df', 'ls -la /', 'ls -la /dev/p3', 'ls -la /app /app/bin /app/sbin', 'ls -la /dev/p3/app /dev/p3/app/bin /dev/p3/app/sbin',
+                   'cat /dev/p3/etc/version', 'cat /proc/version', 'cat /proc/cmdline', 'cat /proc/partitions', 'cat /proc/mounts', 'cat /etc/issue /etc/version',
                    'ls -l /usr/bin/openvt /usr/bin/openvt.kbd /usr/bin/weston') {
         $rapport += "`n--- $c`n" + (Commande $c 20)
     }
+    [void](Commande 'umount /dev/p3' 20)
 
     $fichier = Join-Path $Dossier ('rapport-medianav-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
     $rapport = $rapport.Replace("`r", '')
