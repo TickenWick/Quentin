@@ -1,0 +1,12 @@
+﻿ANALYSE D'UN FICHIER .LGU
+
+1. Clic droit sur le ZIP > Extraire tout. Ne pas lancer depuis le ZIP.
+2. Copier le fichier .lgu dans ce dossier, à côté de Analyse-LGU.bat.
+3. Double-cliquer sur Analyse-LGU.bat.
+4. Attendre « TERMINÉ », puis envoyer le fichier rapport-lgu-....txt.
+
+On peut aussi glisser le .lgu directement sur Analyse-LGU.bat.
+
+Les deux fichiers Analyse-LGU.bat et Analyse-LGU.ps1 doivent rester ensemble.
+Le .lgu n'est ni modifié, ni envoyé sur Internet, ni installé.
+L'autoradio n'a pas besoin d'être branché.

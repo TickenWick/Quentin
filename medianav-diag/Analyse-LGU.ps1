@@ -3,6 +3,11 @@ param([string]$Fichier, [string]$Dossier = $PSScriptRoot)
 $ErrorActionPreference = 'Stop'
 $flux = $null
 try {
+    if (-not $Fichier) {
+        # sans argument : le plus gros .lgu du dossier
+        $f = Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object { $_.Extension -eq '.lgu' } | Sort-Object Length -Descending | Select-Object -First 1
+        if ($f) { $Fichier = $f.FullName; Write-Host "Fichier analysé : $($f.Name)" }
+    }
     if (-not $Fichier) { $Fichier = (Read-Host 'Glisse le fichier .lgu ici puis appuie sur Entrée').Trim('"', ' ') }
     if (-not (Test-Path -LiteralPath $Fichier -PathType Leaf)) { throw "Fichier introuvable : $Fichier" }
     $info = Get-Item -LiteralPath $Fichier
