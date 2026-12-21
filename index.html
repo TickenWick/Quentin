@@ -98,8 +98,15 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .play:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--line)}
 .resume{border:2px solid var(--line);background:var(--paper);border-radius:12px;min-height:48px;font-weight:900}
 .resume[hidden]{display:none}
-#win{position:fixed;inset:0;display:none;place-items:center;background:rgba(15,13,28,.55);padding:20px;z-index:10}
-#win.show{display:grid}
+#win,#def{position:fixed;inset:0;display:none;place-items:center;background:rgba(15,13,28,.55);padding:20px;z-index:10}
+#win.show,#def.show{display:grid}
+#def .card{text-align:left;width:100%;max-height:80vh;overflow:auto}
+.dw+.dw{border-top:2px dashed var(--line);margin-top:14px;padding-top:14px}
+.dw h3{font:400 26px/1.1 Bungee,Impact,sans-serif;margin:0 0 6px;word-break:break-word}
+.dw p{margin:0 0 6px!important;font-size:17px}
+.dw .ep{display:inline-block;font:900 13px/1.5 Nunito,sans-serif;background:var(--pink);color:#fff;border-radius:8px;padding:1px 8px;font-size:13px;font-weight:900;margin-left:6px;vertical-align:middle}
+.dw a{color:inherit;font-weight:800;font-size:14px}
+#def .wb{margin-top:16px}
 .card{background:var(--bg);color:var(--ink);border:3px solid var(--line);border-radius:18px;box-shadow:8px 8px 0 var(--line);padding:24px;max-width:340px;text-align:center}
 .card h2{font:400 40px/1.05 Bungee,Impact,sans-serif;margin:0 0 8px}
 .card p{margin:0 0 16px;font-weight:800}
@@ -171,6 +178,9 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 
 <div id="win" role="dialog" aria-modal="true" aria-labelledby="win-t">
   <div class="card"><h2 id="win-t">Validé !</h2><p id="win-p"></p><div class="wb"><button class="aide" id="win-see">Voir la grille</button><button class="new" id="win-new">Nouvelle grille</button></div></div>
+</div>
+<div id="def" role="dialog" aria-modal="true" aria-label="Définition">
+  <div class="card"><div id="def-b"></div><div class="wb"><button class="aide" id="def-x">Fermer</button></div></div>
 </div>
 <div id="toast" role="status"></div>
 
@@ -1583,7 +1593,9 @@ function paint() {
   }
   $('g').querySelectorAll('.q').forEach(q => q.classList.toggle('on', +q.dataset.w === wi));
   $('g').classList.toggle('done', S.done);
-  $('clue').innerHTML = `<span class="dir">${w.d ? '↓' : '→'}</span><span>${esc(w.c)} (${w.a.length})</span>`;
+  $('clue').innerHTML = S.done
+    ? `<span class="dir">${w.d ? '↓' : '→'}</span><span><b>${esc(w.w.toUpperCase())}</b> · ${esc(w.c)} <u>Définition</u></span>`
+    : `<span class="dir">${w.d ? '↓' : '→'}</span><span>${esc(w.c)} (${w.a.length})</span>`;
   let ok = 0;
   for (const x of S.puz.words) if (cellsOf(x).every(k => S.ent[k] === sol[k])) ok++;
   $('pg').textContent = `${ok}/${S.puz.words.length}`;
@@ -1630,9 +1642,26 @@ function toggleDir() {
   const k = K(S.sel.r, S.sel.c);
   if (cw[k][1 - S.sel.d] >= 0) { S.sel.d = 1 - S.sel.d; paint(); save(); }
 }
+function showDef(ids) {
+  const out = [];
+  for (const i of ids) {
+    const w = S.puz.words[i];
+    const q = encodeURIComponent(w.w.toLowerCase());
+    out.push(`<div class="dw"><h3>${esc(w.w)}<span class="ep">${ERA[w.e] || ''}</span></h3><p>${esc(w.c)}</p>` +
+      `<a href="https://fr.wiktionary.org/wiki/${q}" target="_blank" rel="noopener">Plus de détails sur le Wiktionnaire ↗</a></div>`);
+  }
+  $('def-b').innerHTML = out.join('');
+  $('def').classList.add('show');
+}
 function tapCell(k) {
   const [r, c] = rc(k);
   const ws = cw[k];
+  if (S.done) {
+    S.sel = {r, c, d: ws[S.sel.d] >= 0 ? S.sel.d : 1 - S.sel.d};
+    paint(); save();
+    showDef([ws[S.sel.d], ws[1 - S.sel.d]].filter(i => i >= 0));
+    return;
+  }
   if (S.sel.r === r && S.sel.c === c) { if (ws[1 - S.sel.d] >= 0) S.sel.d = 1 - S.sel.d; }
   else S.sel = {r, c, d: ws[S.sel.d] >= 0 ? S.sel.d : 1 - S.sel.d};
   paint(); save();
@@ -1694,10 +1723,10 @@ function checkWin(quiet) {
   if (S.done) return;
   for (const k in sol) if (S.ent[k] !== sol[k]) return;
   S.done = true;
-  if (quiet) { paint(); save(); toast('Voici la solution. Menu pour une nouvelle grille'); return; }
+  if (quiet) { paint(); save(); toast('Voici la solution. Touche un mot pour voir sa définition'); return; }
   const n = Object.keys(S.rev).length, t = S.t | 0;
   $('win-p').textContent = `Grille ${LEVELS[S.level].l.toLowerCase()} bouclée en ${Math.floor(t / 60)} min ${t % 60} s` +
-    (n ? `, avec ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}.` : ', sans aucun indice. Le GOAT.');
+    (n ? `, avec ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}.` : ', sans aucun indice. Le GOAT.') + ' Touche un mot de la grille pour voir sa définition.';
   $('win').classList.add('show');
   paint(); save();
 }
@@ -1715,11 +1744,13 @@ function reveal(keys) {
 $('g').addEventListener('click', e => {
   if (!S) return;
   const q = e.target.closest('.q');
-  if (q) { selectWord(+q.dataset.w); paint(); save(); return; }
+  if (q) { selectWord(+q.dataset.w); paint(); save(); if (S.done) showDef([+q.dataset.w]); return; }
   const el = e.target.closest('.L');
   if (el) tapCell(el.dataset.k);
 });
-$('clue').addEventListener('click', () => { toggleDir(); });
+$('clue').addEventListener('click', () => { if (S && S.done) showDef([curWord()]); else toggleDir(); });
+$('def-x').addEventListener('click', () => $('def').classList.remove('show'));
+$('def').addEventListener('click', e => { if (e.target.id === 'def') $('def').classList.remove('show'); });
 $('prev').addEventListener('click', () => { stepWord(-1); });
 $('next').addEventListener('click', () => { stepWord(1); });
 function paintMenu() {
@@ -1750,7 +1781,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#tools,#aide'))
   });
 }
 addEventListener('keydown', e => {
-  if (!S || menuOpen() || $('win').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!S || menuOpen() || $('win').classList.contains('show') || $('def').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (document.activeElement?.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
   navKey(e, false);
 });
