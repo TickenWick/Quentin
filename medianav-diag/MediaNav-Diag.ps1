@@ -2,7 +2,7 @@
 # (-TestP2 démarre l'appareil normalement, qui écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300)
+      [switch]$TestP2, [switch]$Reparer, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -36,9 +36,9 @@ function Commande([string]$cmd, [int]$secondes, [bool]$afficher = $false) {
     return $script:tampon
 }
 
-function Envoyer([string[]]$lignes) {
+function Envoyer([string[]]$lignes, [string]$cible) {
     $script:tampon = ''
-    $serie.Write("cat > /dev/mnd.sh`n")
+    $serie.Write("cat > $cible`n")
     Start-Sleep -Milliseconds 300
     [void](Lire)
     $n = 0
@@ -168,8 +168,10 @@ try {
     if ($TestP2) { Write-Host '=== Test de démarrage sur p2 (temporaire) ===' -ForegroundColor Cyan }
     elseif ($Reparer) { Write-Host '=== Réparation : copie du système sain (p2, p6) vers p3 et p7 ===' -ForegroundColor Cyan }
     else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
-    $source = Join-Path $PSScriptRoot 'mnd.sh'
-    if (-not (Test-Path $source)) { throw 'mnd.sh doit être dans le même dossier que ce programme (extraire tout le ZIP).' }
+    $nom = 'mnd.sh'
+    if ($Reparer) { $nom = 'copie.sh' }
+    $source = Join-Path $PSScriptRoot $nom
+    if (-not (Test-Path $source)) { throw "$nom doit être dans le même dossier que ce programme (extraire tout le ZIP)." }
     $texte = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
     $octets = [Text.Encoding]::ASCII.GetBytes($texte)
     $md5 = [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash($octets)).Replace('-', '').ToLower()
@@ -184,6 +186,13 @@ try {
     Write-Host "Port utilisé : $Port"
     $option = ''
     if ($Mode -eq 'rapide') { $option = ' rapide' }
+
+    if ($Reparer) {
+        Write-Host 'p3 et p7 (système en panne) vont être REMPLACÉES par une copie de p2 et p6.' -ForegroundColor Yellow
+        Write-Host 'p2 et p6 ne sont pas modifiées. Il ne faudra couper ni le courant ni le PC.' -ForegroundColor Yellow
+        if (-not $Accord) { $Accord = Read-Host 'Tape OUI pour réparer' }
+        if ($Accord -cne 'OUI') { throw "Réparation annulée : rien n'a été écrit." }
+    }
 
     $serie = New-Object IO.Ports.SerialPort $Port, $Vitesse, 'None', 8, 'One'
     $serie.WriteTimeout = 5000
@@ -236,48 +245,58 @@ try {
     $bon = $false
     for ($essai = 1; $essai -le 3 -and -not $bon; $essai++) {
         Write-Host "Envoi du script (essai $essai sur 3)..."
-        Envoyer ($texte.TrimEnd("`n").Split("`n"))
-        $bon = (Commande 'md5sum /dev/mnd.sh' 10).Contains($md5)
+        Envoyer ($texte.TrimEnd("`n").Split("`n")) "/dev/$nom"
+        $bon = (Commande "md5sum /dev/$nom" 10).Contains($md5)
     }
     if (-not $bon) { throw 'Transfert non conforme (ou md5sum absent) : rien n''a été lancé.' }
     Write-Host 'Transfert vérifié.' -ForegroundColor Green
 
     if ($Reparer) {
-        Write-Host 'Contrôles avant réparation (rien n''est écrit)...'
-        $v = Commande 'sh /dev/mnd.sh clone verif' 900 $true
-        Write-Host ''
-        if ($v -match 'CLONE-INUTILE') {
-            Write-Host "Les copies sont déjà faites. Coupe l'alimentation 5 secondes, puis rallume." -ForegroundColor Green
-            $code = 0
-            return
-        }
-        if ($v -notmatch 'CLONE-POSSIBLE') { throw "Contrôle refusé : rien n'a été écrit." }
-        Write-Host ''
-        Write-Host 'p3 et p7 (système en panne) vont être REMPLACÉES par une copie de p2 et p6.' -ForegroundColor Yellow
-        Write-Host 'p2 et p6 ne sont pas modifiées. Ne coupe ni le courant ni le PC pendant la copie.' -ForegroundColor Yellow
-        Write-Host ''
-        Write-Host "Test de stabilité de $([int]($Endurance / 60)) minutes, en lecture seule. Ne touche à rien..."
-        $debut = Get-Date
-        while (((Get-Date) - $debut).TotalSeconds -lt $Endurance) {
-            foreach ($x in 'mmcblk0p2', 'mmcblk0p6') {
-                try { $l = Commande "dd if=/dev/$x of=/dev/null bs=1048576 count=200 && echo LU''OK" 25 }
-                catch { throw "L'autoradio s'est éteint après $([int]((Get-Date) - $debut).TotalSeconds) secondes de test. Rien n'a été écrit. Vérifie l'alimentation avant de réessayer." }
-                if ($l -notmatch 'LUOK') { throw "Lecture de $x impossible. Rien n'a été écrit." }
+        # Le système normal doit tourner : sans lui, l'appareil se coupe tout seul après un délai fixe
+        $script:tampon = ''
+        $serie.Write("umount /proc; E=$Endurance sh /dev/copie.sh < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
+        Write-Host "L'autoradio démarre normalement. S'il demande le code antivol, saisis-le."
+        Write-Host "Puis ne touche plus à rien : contrôles, test de $([int]($Endurance / 60)) minutes, copie, vérification."
+        $dernier = Get-Date
+        $reste = ''
+        $ecriture = $false
+        while ($true) {
+            $t = Lire
+            if ($t) {
+                $reste += $t
+                $lignes = $reste.Replace("`r", '').Split("`n")
+                $reste = $lignes[-1]
+                for ($k = 0; $k -lt $lignes.Count - 1; $k++) {
+                    $l = $lignes[$k]
+                    if ($l -match 'U-Boot 20\d\d') { throw "L'autoradio a redémarré pendant l'opération. p2 et p6 ne sont pas modifiées : relance Reparer.bat." }
+                    if ($l -notmatch 'MND (.+)$') { continue }
+                    $msg = $Matches[1]
+                    $dernier = Get-Date
+                    if ($msg -match '^lecture de') { $ecriture = $true }
+                    if ($msg -match '^REUSSI') {
+                        Write-Host "RÉPARATION TERMINÉE ET VÉRIFIÉE. Coupe l'alimentation 5 secondes, puis rallume." -ForegroundColor Green
+                        Write-Host "L'autoradio doit démarrer tout seul, sans ce programme."
+                        $code = 0
+                        return
+                    }
+                    if ($msg -match '^INUTILE') {
+                        Write-Host "Les copies sont déjà faites. Coupe l'alimentation 5 secondes, puis rallume." -ForegroundColor Green
+                        $code = 0
+                        return
+                    }
+                    if ($msg -match '^ERREUR (.+)') {
+                        $detail = $Matches[1]
+                        if ($ecriture) { throw "$detail. La copie peut être incomplète, mais p2 et p6 ne sont pas modifiées." }
+                        throw "$detail. Rien n'a été écrit sur p3 et p7."
+                    }
+                    Write-Host "  $msg"
+                }
+            } else { Start-Sleep -Milliseconds 20 }
+            if (((Get-Date) - $dernier).TotalSeconds -gt $Silence) {
+                if ($ecriture) { throw "Plus de nouvelles de l'autoradio pendant la copie. p2 et p6 ne sont pas modifiées : relance Reparer.bat." }
+                throw "Plus de nouvelles de l'autoradio. Rien n'a été écrit sur p3 et p7."
             }
-            Write-Progress -Activity 'Test de stabilité' -Status "$([int]((Get-Date) - $debut).TotalSeconds) / $Endurance secondes"
-            Start-Sleep -Seconds 1
         }
-        Write-Progress -Activity 'Test de stabilité' -Completed
-        Write-Host 'Alimentation stable.' -ForegroundColor Green
-        if (-not $Accord) { $Accord = Read-Host 'Tape OUI pour réparer' }
-        if ($Accord -cne 'OUI') { throw "Réparation annulée : rien n'a été écrit." }
-        $v = Commande 'echo OUI | sh /dev/mnd.sh clone' 900 $true
-        Write-Host ''
-        if ($v -notmatch 'CLONE-REUSSI') { throw 'La copie a échoué. p2 et p6 sont intactes : Test-P2.bat fonctionne toujours.' }
-        Write-Host "RÉPARATION TERMINÉE ET VÉRIFIÉE. Coupe l'alimentation 5 secondes, puis rallume." -ForegroundColor Green
-        Write-Host "L'autoradio doit démarrer tout seul, sans ce programme."
-        $code = 0
-        return
     }
     [void](Commande 'umount /dev/p3 2> /dev/null' 15)
     $rapport = Commande "sh /dev/mnd.sh diag$option" 300 $true
