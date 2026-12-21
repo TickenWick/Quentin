@@ -94,12 +94,23 @@ const store = {
 let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn = store.get('haptics', true);
 
 // ---------- audio (synth, no files) ----------
-let ac = null;
+// iOS: by default Web Audio is muted by the silent switch / silent mode.
+// Asking for a "playback" session makes the game audible like a music app (iOS 17+).
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+let ac = null, unlocked = false;
 function audio() {
   if (!soundOn) return null;
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
-  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  if (ac.state !== 'running') ac.resume().catch(() => {});   // also wakes it after an interruption (call, app switch)
   return ac;
+}
+// iOS only starts audio inside a real gesture (touchend / click, not touchstart):
+// play one silent sample there so later sounds are allowed.
+function unlockAudio() {
+  const a = audio(); if (!a) return;
+  if (!unlocked || a.state !== 'running') {
+    try { const s = a.createBufferSource(); s.buffer = a.createBuffer(1, 1, 22050); s.connect(a.destination); s.start(0); unlocked = true; } catch {}
+  }
 }
 function tone(f1, f2, dur, type = 'sine', vol = .18, delay = 0) {
   const a = audio(); if (!a) return;
@@ -123,10 +134,22 @@ const hapt = document.createElement('label');
 hapt.innerHTML = '<input type="checkbox" switch>';
 hapt.style.cssText = 'position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';
 document.body.appendChild(hapt);
+// iOS only plays the haptic during a gesture that counts (touchend / click),
+// and a tap's pointerdown doesn't count. So a request made outside one waits
+// for the finger to lift (a few hundredths of a second later).
+let hapticWaiting = 0;
 const buzz = ms => {
   try { if (navigator.vibrate) return navigator.vibrate(ms); } catch {}
-  try { hapt.click(); } catch {}
+  if (navigator.userActivation?.isActive) { try { hapt.click(); } catch {} }
+  else hapticWaiting = performance.now();
 };
+function flushHaptic() {
+  const due = hapticWaiting && performance.now() - hapticWaiting < 600;
+  hapticWaiting = 0;                     // clear first: hapt.click() fires a click that comes back here
+  if (due) { try { hapt.click(); } catch {} }
+}
+for (const ev of ['touchend', 'pointerup', 'click', 'keydown'])
+  addEventListener(ev, () => { unlockAudio(); flushHaptic(); }, { passive: true });
 
 // ---------- resize ----------
 function resize() {
