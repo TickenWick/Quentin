@@ -3,6 +3,16 @@
 Un seul script shell, à lancer depuis p2 (`init=/bin/sh`). `diag` et `scan`
 n'écrivent rien sur l'eMMC ; toute écriture sur p3 demande de taper `OUI`.
 
+## Le plus simple : le programme Windows
+
+1. Mettre `MediaNav-Diag.bat`, `MediaNav-Diag.ps1` et `mnd.sh` dans un même dossier.
+2. Démarrer l'appareil sur p2 (`init=/bin/sh`) jusqu'à l'invite `#`.
+3. **Fermer Tera Term**, puis double-cliquer sur `MediaNav-Diag.bat`.
+
+Il envoie `mnd.sh` par le port série, vérifie le transfert, lance `diag` et
+enregistre `rapport-medianav-DATE.txt` dans le dossier. Il ne répare rien.
+Les étapes ci-dessous servent à faire la même chose à la main, puis à réparer.
+
 ## 1. Transférer le script
 
 **Clé USB (FAT32)**, si p2 la reconnaît :
@@ -67,4 +77,5 @@ sh /dev/mnd.sh backup /dev/usb
 - Un script ne répare pas une puce : réécrire un bloc donne à l'eMMC l'occasion
   de le remplacer par un bloc de réserve. Un `ECHEC d'ecriture` ou des blocs
   qui réapparaissent indiquent une eMMC à remplacer.
+- Programme Windows testé avec PowerShell 7 sous Linux et un port série simulé.
 - Testé sur PC avec des partitions simulées, pas sur un vrai Media Nav.
