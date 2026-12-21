@@ -152,7 +152,6 @@ let best = store.get('best', 0), soundOn = store.get('sound', true), hapticsOn =
 // ---------- audio (synth, no files) ----------
 // iOS: by default Web Audio is muted by the silent switch / silent mode.
 // Asking for a "playback" session makes the game audible like a music app (iOS 17+).
-try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
 let ac = null, unlocked = false;
 function audio() {
   if (!soundOn) return null;
@@ -178,6 +177,11 @@ function wavURL(sec, fn) {
 // Downside: iOS then shows it as music in the Dynamic Island and on the lock screen,
 // so it's off by default. Off = no src at all, which removes the "Now Playing" card.
 let silentPlay = store.get('silentPlay', false);
+// iOS audio session: "playback" plays through silent mode but makes iOS show the game
+// as music (Dynamic Island, lock screen). "ambient" is what most games do: no card,
+// and silent mode mutes the game. The "Mode silencieux" button picks between the two.
+function setSession() { try { if (navigator.audioSession) navigator.audioSession.type = silentPlay ? 'playback' : 'ambient'; } catch {} }
+setSession();
 const silentURL = wavURL(1, () => 0), keepAlive = new Audio();
 keepAlive.loop = true; keepAlive.setAttribute('playsinline', '');
 function keepAliveOn() {
@@ -432,7 +436,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 11;
+const VERSION = 12;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -595,7 +599,7 @@ silentLabel();
 $('silent').hidden = !isIOS || !!nativeHaptic;
 $('silent').addEventListener('click', () => {
   silentPlay = !silentPlay; store.set('silentPlay', silentPlay); silentLabel();
-  silentPlay ? keepAliveOn() : keepAliveOff();
+  setSession(); silentPlay ? keepAliveOn() : keepAliveOff();
 });
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
