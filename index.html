@@ -491,12 +491,13 @@ const DICT = [];
    ou juste au-dessus / à gauche de sa première lettre (flèche coudée).
    Une case définition contient au plus deux définitions. */
 const ORDER = {RD:0, R:1, DR:2, D:3};
-function generate(pool, W, H, level) {
+function generate(pool, W, H, level, seen = {}) {
   let best = null, bestScore = -Infinity;
   const t0 = performance.now();
   for (let at = 0; at < 400 && performance.now() - t0 < 900; at++) {
+    // ordre aléatoire, mais les expressions les moins vues passent en premier (rotation)
     let ws = shuffle(pool.filter(x => x.a.length <= Math.max(W, H)));
-    if (level === 'd') ws = [...ws.filter(x => x.h), ...ws.filter(x => !x.h)];
+    ws.sort((x, y) => (seen[x.a] | 0) - (seen[y.a] | 0) || (level === 'd' ? y.h - x.h : 0));
     ws = ws.slice(0, 170);
     const g = Array.from({length: H}, () => Array(W).fill(null));
     const words = [];
@@ -617,7 +618,12 @@ function newGame() {
   const {W, H} = SIZES[size];
   let pool = DICT.filter(x => eras.includes(x.e) && (level !== 'f' || !x.h));
   if (pool.length < 30) pool = DICT.filter(x => level !== 'f' || !x.h);
-  const puz = generate(pool, W, H, level);
+  const SEEN = 'motsfleches-modernes:seen';
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(SEEN)) || {}; } catch (e) {}
+  const puz = generate(pool, W, H, level, seen);
+  for (const w of puz.words) seen[w.a] = (seen[w.a] | 0) + 1;
+  try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) {}
   const giv = {}, ent = {};
   S = {puz, ent, giv, rev:{}, sel:null, t:0, done:false, size, level, eras};
   derive();
