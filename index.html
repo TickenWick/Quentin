@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#ffd23f">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png?v=3">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Mots fléchés modernes</title>
 <meta name="claude:search" content="Jeu de mots fléchés en français dont les grilles sont générées automatiquement à partir de plus de 1 000 expressions et mots d'argot des années 80 à aujourd'hui (verlan, SMS, internet, réseaux sociaux). Un menu permet de choisir la taille, le niveau et les époques ; on tape avec un clavier AZERTY intégré. Grille blanche et bleue sur fond jaune pop, pensée pour l'iPhone.">
@@ -102,6 +102,26 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .play:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--line)}
 .resume{border:2px solid var(--line);background:var(--paper);border-radius:12px;min-height:48px;font-weight:900}
 .resume[hidden]{display:none}
+#tuto{position:fixed;inset:0;z-index:12;background:var(--bg);display:none;padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));overflow:auto}
+#tuto.show{display:flex}
+.tc{max-width:420px;width:100%;margin:auto;display:grid;gap:16px}
+.ts{background:var(--paper);border:3px solid var(--line);border-radius:18px;box-shadow:6px 6px 0 var(--line);padding:18px;display:flex;flex-direction:column;gap:10px}
+.ts h2{font:400 24px/1.1 Bungee,Impact,sans-serif;margin:0}
+.ts p{margin:0;font-size:16px}
+.ts ul{margin:0;padding-left:20px;font-size:16px}.ts li{margin:4px 0}
+.ill{display:flex;justify-content:center;margin:6px 0}
+.mg{display:grid;grid-auto-flow:column;gap:2px;background:var(--line);border:2px solid var(--line)}
+.mg>div{width:38px;height:38px;background:var(--paper);display:grid;place-items:center;font:900 21px/1 Nunito,sans-serif;position:relative}
+.mg .mq{background:var(--clue);font:800 8.5px/1.1 Nunito,sans-serif;text-align:center;padding:2px}
+.mg .on{background:var(--pink);color:#fff}.mg .wd{background:var(--word)}
+.mg .ar::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);border:6px solid transparent;border-left:8px solid var(--ink);border-right:0}
+.mg .ad::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top:8px solid var(--ink);border-bottom:0}
+.k{display:inline-block;border:2px solid var(--line);border-radius:8px;padding:0 7px;font-weight:900;background:var(--chip)}
+.dots{display:flex;gap:8px;justify-content:center}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line);opacity:.25}.dots i.on{opacity:1;background:var(--pink)}
+.tb{display:flex;gap:10px}.tb button{flex:1}
+.skip{border:2px solid var(--line);background:var(--paper);border-radius:12px;min-height:52px;font-weight:900}
+.howto{background:none;border:0;text-decoration:underline;font-weight:800;padding:6px;justify-self:center}
+
 #win,#def{position:fixed;inset:0;display:none;place-items:center;background:rgba(15,13,28,.55);padding:20px;z-index:10}
 #win.show,#def.show{display:grid}
 #def .card{text-align:left;width:100%;max-height:80vh;overflow:auto}
@@ -177,6 +197,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
     <button class="play" id="play">Jouer</button>
     <p class="tip">Touche une case pour écrire, une définition pour aller à son mot, et deux fois une case pour changer de sens. Ta partie est gardée sur cet appareil.</p>
     <button class="resume" id="resume">Reprendre ma partie</button>
+    <button class="howto" id="howto">Comment jouer ?</button>
   </div>
 </div>
 
@@ -185,6 +206,10 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 </div>
 <div id="def" role="dialog" aria-modal="true" aria-label="Définition">
   <div class="card"><div id="def-b"></div><div class="wb"><button class="aide" id="def-x">Fermer</button></div></div>
+</div>
+<div id="tuto" role="dialog" aria-modal="true" aria-label="Comment jouer">
+  <div class="tc"><div class="ts" id="tuto-s"></div><div class="dots" id="tuto-d"></div>
+  <div class="tb"><button class="skip" id="tuto-skip">Passer</button><button class="play" id="tuto-next">Suivant</button></div></div>
 </div>
 <div id="toast" role="status"></div>
 
@@ -1785,7 +1810,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#tools,#aide'))
   });
 }
 addEventListener('keydown', e => {
-  if (!S || menuOpen() || $('win').classList.contains('show') || $('def').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!S || menuOpen() || $('tuto').classList.contains('show') || $('win').classList.contains('show') || $('def').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (document.activeElement?.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
   navKey(e, false);
 });
@@ -1853,6 +1878,45 @@ setInterval(() => {
   drawTime();
   if (S.t % 5 === 0) save();
 }, 1000);
+
+/* ---------- Tuto ---------- */
+const TUTO = 'motsfleches-modernes:tuto';
+const TSTEPS = [
+  `<h2>Bienvenue&nbsp;!</h2><p>Des mots fléchés avec l'argot et les expressions des années 80 à aujourd'hui&nbsp;: verlan, SMS, internet, réseaux…</p>
+   <div class="ill"><div class="mg"><div class="mq">Fou, en verlan</div><div class="ar">O</div><div>U</div><div>F</div></div></div>
+   <p>Chaque grille est créée au hasard&nbsp;: tu ne tomberas jamais deux fois sur la même.</p>`,
+  `<h2>Les définitions</h2><p>Les cases bleues contiennent les définitions. La petite flèche montre <b>où commence le mot</b> et dans quel sens il s'écrit.</p>
+   <div class="ill" style="gap:18px;align-items:flex-start">
+     <div class="mg"><div class="mq">Génial</div><div class="ar">D</div><div>A</div><div>R</div></div>
+     <div class="mg" style="grid-auto-flow:row"><div class="mq">Pas ouf</div><div class="ad">M</div><div>I</div><div>D</div></div></div>
+   <p>Une case bleue peut avoir deux définitions&nbsp;: une vers la droite, une vers le bas.</p>`,
+  `<h2>Écrire</h2><ul><li>Touche une case pour la sélectionner, puis tape avec le clavier en bas.</li>
+   <li>Touche <b>deux fois</b> la même case pour changer de sens <span style="white-space:nowrap">(<span class="k">→</span> ou <span class="k">↓</span>)</span>.</li>
+   <li>Touche une définition pour aller directement à son mot.</li><li><span class="k">‹</span> <span class="k">›</span> passent au mot précédent ou suivant.</li></ul>
+   <div class="ill"><div class="mg"><div class="mq">Génial</div><div class="ar wd">D</div><div class="on">A</div><div class="wd"></div></div></div>
+   <p>En rose&nbsp;: la case où tu écris.</p>`,
+  `<h2>Besoin d'aide&nbsp;?</h2><p>Le bouton <span class="k">Aide</span> en haut à droite propose&nbsp;:</p>
+   <ul><li><b>Vérifier</b>&nbsp;: barre les lettres fausses.</li><li><b>Indice</b>&nbsp;: dévoile une lettre.</li><li><b>Mot</b>&nbsp;: dévoile le mot entier.</li><li><b>Solution</b>&nbsp;: dévoile toute la grille.</li></ul>
+   <p>En <b>Facile</b>, les erreurs s'affichent toutes seules. Une fois la grille finie, touche un mot pour voir sa définition.</p>`,
+  `<h2>À toi de jouer</h2><p>Dans le menu, choisis&nbsp;:</p><ul><li>la <b>taille</b> de la grille&nbsp;;</li><li>le <b>niveau</b> (Difficile ajoute plus d'argot pointu)&nbsp;;</li><li>les <b>époques</b> que tu veux.</li></ul>
+   <p>Ta partie est gardée sur ton téléphone&nbsp;: tu peux la reprendre plus tard. Tu retrouveras ce tuto via «&nbsp;Comment jouer&nbsp;?&nbsp;» dans le menu.</p>`
+];
+let tStep = 0;
+function paintTuto() {
+  $('tuto-s').innerHTML = TSTEPS[tStep];
+  $('tuto-d').innerHTML = TSTEPS.map((_, i) => `<i class="${i === tStep ? 'on' : ''}"></i>`).join('');
+  const last = tStep === TSTEPS.length - 1;
+  $('tuto-next').textContent = last ? "C'est parti" : 'Suivant';
+  $('tuto-skip').textContent = tStep ? 'Retour' : 'Passer';
+}
+function openTuto() { tStep = 0; paintTuto(); $('tuto').classList.add('show'); }
+function closeTuto() { $('tuto').classList.remove('show'); try { localStorage.setItem(TUTO, '1'); } catch (e) {} }
+$('tuto-next').addEventListener('click', () => { if (tStep < TSTEPS.length - 1) { tStep++; paintTuto(); } else closeTuto(); });
+$('tuto-skip').addEventListener('click', () => { if (tStep) { tStep--; paintTuto(); } else closeTuto(); });
+$('howto').addEventListener('click', openTuto);
+let firstTime = false;
+try { firstTime = !localStorage.getItem(TUTO); } catch (e) {}
+if (firstTime) openTuto();
 
 /* ---------- Démarrage ---------- */
 const valid = d => d && d.puz && Array.isArray(d.puz.words) && d.puz.words.length && d.puz.words[0].ct && d.sel && d.ent;
