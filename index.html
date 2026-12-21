@@ -67,7 +67,7 @@ details[open] summary::after{content:"▴"}
 .L.cur.giv,.L.cur.rev{color:#fff}
 .X{background:var(--dead);cursor:default}
 .C{background:var(--clue);display:flex;flex-direction:column;z-index:2;overflow:visible}
-.q{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:1px 2px;overflow:hidden;font:700 var(--cf)/1.08 Nunito,system-ui,sans-serif;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:anywhere}
+.q{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:1px 2px;overflow:hidden;font:700 var(--cf)/1.08 Nunito,system-ui,sans-serif;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
 .q span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:var(--lc);overflow:hidden}
 .q+.q{border-top:1px solid var(--line)}
 .q.on{background:var(--clueon)}
@@ -482,7 +482,8 @@ function generate(pool, W, H, level) {
     const words = [];
     const inb = (r, c) => r >= 0 && c >= 0 && r < H && c < W;
     const isL = (r, c) => inb(r, c) && g[r][c]?.t === 'L';
-    const free = (r, c) => { if (!inb(r, c)) return 0; const x = g[r][c]; return !x ? 1 : (x.t === 'C' && x.n < 2 ? 2 : 0); };
+    // une case à deux définitions : une flèche sort à droite, l'autre en bas, jamais deux du même côté
+    const free = (r, c, e) => { if (!inb(r, c)) return 0; const x = g[r][c]; return !x ? 1 : (x.t === 'C' && x.n < 2 && x.e !== e ? 2 : 0); };
     const test = (a, r, c, d) => {
       const dr = d, dc = 1 - d, L = a.length, re = r + dr * (L - 1), ce = c + dc * (L - 1);
       if (!inb(r, c) || !inb(re, ce)) return null;
@@ -494,9 +495,9 @@ function generate(pool, W, H, level) {
         else if (isL(rr + dc, cc + dr) || isL(rr - dc, cc - dr)) return null;
       }
       const opts = [];
-      const fs = free(r - dr, c - dc);
+      const fs = free(r - dr, c - dc, d ? 'b' : 'r');
       if (fs) opts.push({r: r - dr, c: c - dc, t: d ? 'D' : 'R', shared: fs === 2, bent: 0});
-      const fb = free(r - dc, c - dr);
+      const fb = free(r - dc, c - dr, d ? 'r' : 'b');
       if (fb) opts.push({r: r - dc, c: c - dr, t: d ? 'RD' : 'DR', shared: fb === 2, bent: 1});
       if (!opts.length) return null;
       opts.sort((p, q) => (q.shared - p.shared) || (p.bent - q.bent));
@@ -508,7 +509,7 @@ function generate(pool, W, H, level) {
         if (!g[rr][cc]) g[rr][cc] = {t:'L', ch:w.a[i], d:[0,0]};
         g[rr][cc].d[d] = 1;
       }
-      if (!g[o.r][o.c]) g[o.r][o.c] = {t:'C', n:0};
+      if (!g[o.r][o.c]) g[o.r][o.c] = {t:'C', n:0, e:(o.t === 'R' || o.t === 'RD') ? 'r' : 'b'};
       g[o.r][o.c].n++;
       words.push({w:w.w, a:w.a, c:w.c, e:w.e, r, col:c, d, cr:o.r, cc:o.c, ct:o.t});
     };
