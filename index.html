@@ -73,7 +73,6 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .ar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--ink);overflow:visible}
 .L.cur .ar{color:#fff}
 .g.done .L{background:light-dark(#c6f6c6,#25523a);color:var(--ink)}
-#kbd{position:absolute;opacity:0;caret-color:transparent;color:transparent;background:transparent;border:0;padding:0;margin:0;font-size:16px;pointer-events:none;z-index:0}
 .wrap{--tt:0}
 .aide{flex:none;border:2px solid var(--line);background:var(--paper);border-radius:10px;padding:0 14px;min-height:38px;font-weight:900;box-shadow:3px 3px 0 var(--line)}
 .aide[aria-expanded=true]{background:var(--ink);color:var(--bg)}
@@ -87,7 +86,6 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .kb button{flex:1;max-width:46px;height:40px;border:0;border-radius:8px;background:var(--paper);box-shadow:0 2px 0 var(--line);font-weight:900;font-size:19px;padding:0}
 .kb button:active{background:var(--ink);color:var(--bg)}
 .kb .wide{max-width:none;flex:1.6;font-size:16px}
-body.native .kb{display:none}
 @media (hover:hover) and (pointer:fine){.kb{display:none}}
 #menu{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;display:none;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #menu.show{display:block}
@@ -155,11 +153,6 @@ body.native .kb{display:none}
           <button id="lv-d" data-l="d">Difficile</button>
         </div>
         <p class="lvl-note" id="lvnote"></p></div>
-      <div><h3>Clavier</h3>
-        <div class="seg" id="kbs">
-          <button id="kb-i" data-kb="i">Intégré<small>grille toujours visible</small></button>
-          <button id="kb-n" data-kb="n">Du téléphone<small>la grille défile</small></button>
-        </div></div>
       <div><h3>Époques</h3>
         <div class="eras" id="eras">
           <button class="era" id="era-9" data-e="9">90s</button>
@@ -616,7 +609,7 @@ const rc = k => k.split(',').map(Number);
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const PREF = 'motsfleches-modernes:prefs';
-let M = {size:'m', level:'m', eras:['9','0','1','2'], kb:'i'};
+let M = {size:'m', level:'m', eras:['9','0','1','2']};
 try { const x = JSON.parse(localStorage.getItem(PREF)); if (x && SIZES[x.size] && LEVELS[x.level] && x.eras?.length) M = {...M, ...x}; } catch (e) {}
 
 function newGame() {
@@ -669,10 +662,9 @@ function buildGrid() {
         '</div>';
     } else html += '<div class="c X"></div>';
   }
-  g.innerHTML = html + '<input id="kbd" type="text" inputmode="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" aria-label="Saisie">';
+  g.innerHTML = html;
   els = {};
   g.querySelectorAll('.L').forEach(el => els[el.dataset.k] = el);
-  bindKbd();
   sizeGrid();
 }
 
@@ -682,8 +674,8 @@ function sizeGrid() {
   const b = $('board');
   const wFit = Math.floor((b.clientWidth - 14 - (W + 1)) / W);
   const hFit = Math.floor((b.clientHeight - 14 - (H + 1)) / H);
-  // la grille entière tient dans la place libre ; avec le clavier du téléphone elle défile plutôt que de passer sous 34 px
-  let cs = Math.max(Math.min(wFit, hFit), Math.min(wFit, M.kb === 'n' ? 34 : 24));
+  // la grille entière tient dans la place libre ; sinon elle défile
+  let cs = Math.max(Math.min(wFit, hFit), Math.min(wFit, 24));
   cs = Math.max(24, Math.min(cs, 78));
   const g = $('g');
   g.style.setProperty('--cs', cs + 'px');
@@ -691,7 +683,6 @@ function sizeGrid() {
   g.style.setProperty('--cf', cf + 'px');
   g.style.setProperty('--lc1', Math.max(1, Math.floor((cs - 4) / (cf * 1.08))));
   g.style.setProperty('--lc2', Math.max(1, Math.floor((cs / 2 - 3) / (cf * 1.08))));
-  placeKbd();
   showSel();
 }
 
@@ -727,7 +718,6 @@ function paint() {
   for (const x of S.puz.words) if (cellsOf(x).every(k => S.ent[k] === sol[k])) ok++;
   $('pg').textContent = `${ok}/${S.puz.words.length}`;
   $('chk').disabled = LEVELS[S.level].auto;
-  placeKbd();
   showSel();
   drawTime();
 }
@@ -744,25 +734,7 @@ function setup() {
   paint();
 }
 
-/* ---------- Clavier natif ----------
-   Un champ invisible suit la case active : le toucher ouvre le clavier du téléphone. */
-const SENT = '##';
-function placeKbd() {
-  const kbd = $('kbd'), el = els[K(S.sel.r, S.sel.c)];
-  if (!kbd || !el) return;
-  Object.assign(kbd.style, {left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px'});
-}
-function resetKbd() {
-  const kbd = $('kbd');
-  kbd.value = SENT;
-  try { kbd.setSelectionRange(2, 2); } catch (e) {}
-}
-function focusKbd() {
-  if (M.kb !== 'n') return;
-  const kbd = $('kbd');
-  placeKbd(); resetKbd();
-  kbd.focus({preventScroll: true});
-}
+/* ---------- Clavier physique (ordinateur) ---------- */
 function navKey(e, fromInput) {
   const k = e.key;
   if (k === 'ArrowLeft') move(0, -1);
@@ -776,22 +748,6 @@ function navKey(e, fromInput) {
   else return;
   e.preventDefault();
 }
-function bindKbd() {
-  const kbd = $('kbd');
-  resetKbd();
-  kbd.addEventListener('input', () => {
-    const v = kbd.value;
-    if (v.length < SENT.length) back();
-    else for (const ch of norm(v.slice(SENT.length))) type(ch);
-    resetKbd();
-  });
-  kbd.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if ((e.key === 'Backspace' || e.key === 'Delete') && kbd.value === SENT && kbd.selectionStart === 0) { e.preventDefault(); back(); return; }
-    navKey(e, true);
-  });
-}
-
 /* ---------- Saisie ---------- */
 function selectWord(i) {
   const w = S.puz.words[i];
@@ -809,7 +765,7 @@ function tapCell(k) {
   const ws = cw[k];
   if (S.sel.r === r && S.sel.c === c) { if (ws[1 - S.sel.d] >= 0) S.sel.d = 1 - S.sel.d; }
   else S.sel = {r, c, d: ws[S.sel.d] >= 0 ? S.sel.d : 1 - S.sel.d};
-  paint(); save(); focusKbd();
+  paint(); save();
 }
 function stepWord(dir) {
   const n = S.puz.words.length;
@@ -868,7 +824,6 @@ function checkWin() {
   if (S.done) return;
   for (const k in sol) if (S.ent[k] !== sol[k]) return;
   S.done = true;
-  $('kbd')?.blur();
   const n = Object.keys(S.rev).length, t = S.t | 0;
   $('win-p').textContent = `Grille ${LEVELS[S.level].l.toLowerCase()} bouclée en ${Math.floor(t / 60)} min ${t % 60} s` +
     (n ? `, avec ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}.` : ', sans aucun indice. Le GOAT.');
@@ -889,25 +844,22 @@ function reveal(keys) {
 $('g').addEventListener('click', e => {
   if (!S) return;
   const q = e.target.closest('.q');
-  if (q) { selectWord(+q.dataset.w); paint(); save(); focusKbd(); return; }
+  if (q) { selectWord(+q.dataset.w); paint(); save(); return; }
   const el = e.target.closest('.L');
   if (el) tapCell(el.dataset.k);
 });
-$('clue').addEventListener('click', () => { toggleDir(); focusKbd(); });
-$('prev').addEventListener('click', () => { stepWord(-1); focusKbd(); });
-$('next').addEventListener('click', () => { stepWord(1); focusKbd(); });
+$('clue').addEventListener('click', () => { toggleDir(); });
+$('prev').addEventListener('click', () => { stepWord(-1); });
+$('next').addEventListener('click', () => { stepWord(1); });
 function paintMenu() {
   $('sz').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === M.size));
   $('lv').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === M.level));
   $('eras').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', M.eras.includes(b.dataset.e)));
-  $('kbs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.kb === M.kb));
-  document.body.classList.toggle('native', M.kb === 'n');
   $('lvnote').textContent = LEVELS[M.level].note;
   $('resume').hidden = !S || S.done;
   try { localStorage.setItem(PREF, JSON.stringify(M)); } catch (e) {}
 }
 function openMenu() {
-  $('kbd')?.blur();
   $('win').classList.remove('show');
   paintMenu();
   $('menu').classList.add('show');
@@ -938,11 +890,10 @@ addEventListener('keydown', e => {
 }
 $('new').addEventListener('click', openMenu);
 $('win-new').addEventListener('click', openMenu);
-$('play').addEventListener('click', () => { $('menu').classList.remove('show'); newGame(); focusKbd(); });
-$('resume').addEventListener('click', () => { $('menu').classList.remove('show'); sizeGrid(); focusKbd(); });
+$('play').addEventListener('click', () => { $('menu').classList.remove('show'); newGame(); });
+$('resume').addEventListener('click', () => { $('menu').classList.remove('show'); sizeGrid(); });
 $('sz').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { M.size = b.dataset.s; paintMenu(); } });
 $('lv').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { M.level = b.dataset.l; paintMenu(); } });
-$('kbs').addEventListener('click', e => { const b = e.target.closest('button[data-kb]'); if (b) { M.kb = b.dataset.kb; paintMenu(); } });
 $('eras').addEventListener('click', e => {
   const b = e.target.closest('button[data-e]'); if (!b) return;
   const x = b.dataset.e;
