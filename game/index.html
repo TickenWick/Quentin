@@ -519,7 +519,10 @@ const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx
 let pid = store.get('pid', ''); if (!pid) { pid = uuid(); store.set('pid', pid); }
 let pseudo = store.get('pseudo', '');
 async function lbFetch(path, opt = {}) {
-  const res = await fetch(LB.url.replace(/\/$/, '') + '/rest/v1/' + path, { ...opt, headers: { apikey: LB.key, 'Content-Type': 'application/json', ...(opt.headers || {}) } });
+  const res = await fetch(LB.url.replace(/\/$/, '') + '/rest/v1/' + path, { ...opt, headers: {
+    apikey: LB.key, 'Content-Type': 'application/json',
+    ...(LB.key.startsWith('eyJ') ? { Authorization: 'Bearer ' + LB.key } : {}),   // legacy "anon" key (a JWT)
+    ...(opt.headers || {}) } });
   if (!res.ok) throw new Error(res.status);
   return res;
 }
