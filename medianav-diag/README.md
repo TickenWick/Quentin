@@ -15,6 +15,11 @@ Il envoie `mnd.sh` par le port série, vérifie le transfert, lance `diag` et
 enregistre `rapport-medianav-DATE.txt` dans le dossier. Il ne répare rien.
 Les étapes ci-dessous servent à faire la même chose à la main, puis à réparer.
 
+## Analyser un fichier `.lgu`
+
+Glisser le fichier sur `Analyse-LGU.bat` (avec `Analyse-LGU.ps1` à côté). Il
+crée un petit `rapport-lgu-DATE.txt` sans modifier ni envoyer le fichier.
+
 ## 1. Transférer le script
 
 **Clé USB (FAT32)**, si p2 la reconnaît :
