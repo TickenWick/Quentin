@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Mots fléchés">
 <meta name="theme-color" content="#ffd23f">
 <title>Mots fléchés modernes</title>
-<meta name="claude:search" content="Jeu de mots fléchés en français dont les grilles sont générées automatiquement à partir de l'argot et des expressions des années 90 à aujourd'hui (verlan, SMS, internet, réseaux sociaux). Les définitions sont dans les cases avec des flèches ; on choisit la taille de la grille et le niveau, et on tape avec le clavier du téléphone. Grille blanche et bleue sur fond jaune pop, pensée pour l'iPhone.">
+<meta name="claude:search" content="Jeu de mots fléchés en français dont les grilles sont générées automatiquement à partir de plus de 500 expressions et mots d'argot des années 80 à aujourd'hui (verlan, SMS, internet, réseaux sociaux). Un menu permet de choisir la taille, le niveau et les époques ; on tape avec un clavier AZERTY intégré. Grille blanche et bleue sur fond jaune pop, pensée pour l'iPhone.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -139,7 +139,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 <div id="menu" role="dialog" aria-modal="true" aria-labelledby="menu-t">
   <div class="mc">
     <h2 id="menu-t">Mots fléchés</h2>
-    <p class="sub">L'argot des 90s à aujourd'hui. Choisis ta grille.</p>
+    <p class="sub">L'argot des 80s à aujourd'hui. Choisis ta grille.</p>
     <div class="set menu-set">
       <div><h3>Taille de la grille</h3>
         <div class="seg" id="sz">
@@ -156,6 +156,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
         <p class="lvl-note" id="lvnote"></p></div>
       <div><h3>Époques</h3>
         <div class="eras" id="eras">
+          <button class="era" id="era-8" data-e="8">80s</button>
           <button class="era" id="era-9" data-e="9">90s</button>
           <button class="era" id="era-0" data-e="0">2000s</button>
           <button class="era" id="era-1" data-e="1">2010s</button>
@@ -175,7 +176,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 
 <script>
 {
-/* Dictionnaire : Réponse|Définition|Époque (9 = 90s, 0 = 2000s, 1 = 2010s, 2 = 2020s) */
+/* Dictionnaire : Réponse|Définition|Époque (8 = 80s, 9 = 90s, 0 = 2000s, 1 = 2010s, 2 = 2020s) */
 const RAW = `Chelou|Bizarre, en verlan|9
 Relou|Lourd et pénible, à l'envers|9
 Vénère|Énervé, version verlan|9
@@ -453,15 +454,271 @@ Zoom|Appli de visio du confinement|2
 Mid|Moyen, pas ouf|2
 Sus|Suspect, louche|2
 Based|Assumé, sans filtre|2
-Bait|Appât à clics ou à réactions|2`;
+Bait|Appât à clics ou à réactions|2
+Ringard|Démodé, dépassé|8
+Branché|À la mode, dans le coup|8
+Câblé|Branché, dans le coup|8
+Laissebéton|Laisse tomber, en verlan (2 mots)|8
+Beauf|Ringard sans goût, d'après Cabu|8
+Bof|Génération ... : désabusée|8
+Minitel|Ancêtre français d'internet|8
+Walkman|Baladeur à cassette|8
+Rubik|Cube casse-tête des années 80|8
+Yuppie|Jeune cadre dynamique et ambitieux|8
+Frime|Esbroufe, étalage|8
+Frimeur|Qui en met plein la vue|8
+Look|Allure, style vestimentaire|8
+Top|« ... 50 » : le hit-parade|8
+Méga|Très, à l'excès|8
+Hyper|« ... cool » : très|8
+Zonard|Jeune qui traîne dans la rue|8
+Keupon|Punk, en verlan|8
+Punk|Mouvement « No future »|8
+Babacool|Hippie attardé|8
+Breakdance|Danse au sol des débuts du hip-hop|8
+Smurf|Danse saccadée du hip-hop des débuts|8
+Boum|Fête d'ados, comme dans le film de 1980|8
+Slow|Danse collée en fin de soirée|8
+Fric|Argent|8
+Caisse|Voiture, en argot|8
+Bécane|Moto ou ordi, en argot|8
+Mob|Mobylette, en abrégé|8
+Meule|Mobylette, en argot|8
+Chiader|Peaufiner un devoir|8
+Taxer|Emprunter sans jamais rendre|8
+Planer|Être dans les nuages|8
+Speed|Pressé, nerveux|8
+Stresser|Angoisser|8
+Cool|Décontracté|8
+Relax|Détendu|8
+Zen|Calme, serein|8
+Destroy|Dévasté, épuisé, en franglais|8
+Craquer|Fondre pour quelqu'un|8
+Allumé|Un peu fou, déjanté|8
+Déjanté|Fou, barré|8
+Barré|Délirant, complètement fou|8
+Space|Bizarre, déroutant|8
+Tchatcher|Parler beaucoup|8
+Baston|Bagarre|8
+Embrouille|Histoire louche, dispute|8
+Pote|Copain|8
+Nana|Fille, femme|8
+Mec|Garçon, homme|8
+Minette|Jolie fille|8
+Bourge|Bourgeois, en abrégé|8
+Intello|Bon élève studieux|8
+Fayot|Chouchou du prof|8
+Vachement|Très, drôlement|8
+Dément|Génial, incroyable|8
+Démentiel|Extraordinaire|8
+Pied|« C'est le ... ! » : c'est génial|8
+Pêche|« Avoir la ... » : la forme|8
+Patate|« Avoir la ... » : la pêche|8
+Banane|« Avoir la ... » : sourire jusqu'aux oreilles|8
+Bidon|Faux, nul|8
+Glauque|Sinistre, malsain|8
+Bouffe|Nourriture|8
+Resto|Restaurant, en abrégé|8
+Ciné|Cinéma, en abrégé|8
+Télé|Petit écran, en abrégé|8
+Aérobic|Gym en justaucorps|8
+Jogging|Survêtement ou footing|8
+Fluo|Couleur criarde des années 80|8
+Mulet|Coupe courte devant, longue derrière|8
+Brushing|Coiffure gonflée au sèche-cheveux|8
+Gameboy|Console portable de 1989|8
+Kway|Coupe-vent qui se range dans sa poche|8
+Pogo|Danse punk où l'on se bouscule|8
+Synthé|Clavier électronique|8
+Clip|Vidéo d'une chanson|8
+Tube|Chanson à succès|8
+Hit|Succès musical|8
+Fan|Admirateur|8
+Groupie|Fan qui suit son groupe partout|8
+Rasoir|Ennuyeux|8
+Barbant|Ennuyeux à mourir|8
+Accro|Dépendant, fan absolu|8
+Fada|Fou, à Marseille|8
+Peuchère|Le pauvre !, à Marseille|8
+Cagole|Fille à la tenue voyante, à Marseille|8
+Djeuns|Les jeunes, version moqueuse|9
+Raï|Musique d'Algérie popularisée en France|9
+Rappeur|Il pose sur un beat|9
+Beat|Rythme d'un morceau de rap|9
+Graffeur|Artiste de la bombe de peinture|9
+Tag|Signature peinte sur un mur|9
+Tagueur|Il signe sur les murs|9
+Freestyle|Impro de rap|9
+Sampler|Reprendre un extrait musical|9
+Scratcher|Faire grincer un vinyle|9
+Deejay|Il passe les disques|9
+Techno|Musique électronique des raves|9
+Teknival|Fête techno géante en plein air|9
+Grunge|Style rock débraillé de Seattle|9
+Baggy|Pantalon très large|9
+Portable|Téléphone qu'on emporte partout|9
+Cédé|Disque compact, en toutes lettres|9
+Cédérom|Disque pour ordinateur|9
+Modem|Il fait « criii » pour se connecter|9
+Internaute|Surfeur du web|9
+Surfer|Naviguer sur le web|9
+Cybercafé|Lieu où l'on payait pour aller sur internet|9
+Email|Courrier électronique|9
+Arobase|Signe @|9
+Trop|« ... bien ! » : très|9
+Psychoter|Se faire des films, angoisser|9
+Plomb|« Péter un ... » : perdre son calme|9
+Hallu|Hallucinant, en abrégé|9
+Délirer|S'amuser comme des fous|9
+Squatter|Occuper un lieu, s'incruster|9
+Incruster|S'... : s'inviter sans y être convié|9
+Gratter|Obtenir gratuitement, taxer|9
+Gratteur|Pique-assiette|9
+Baltringue|Nul, peu fiable|9
+Cramer|Démasquer, griller|9
+Balance|Mouchard|9
+Bombe|Très belle personne|9
+Zouk|Musique des Antilles|9
+Ragga|Reggae électronique|9
+Posse|Bande, crew, dans le rap|9
+Boss|Le chef|9
+Clean|Propre, net|9
+Fashion|À la mode|9
+Topmodel|Mannequin star (2 mots)|9
+Bimbo|Blonde siliconée|9
+Zapper|Changer de chaîne sans arrêt|9
+Zappette|Télécommande|9
+Sitcom|Série comique à rires enregistrés|9
+Tchip|Bruit de dédain fait avec la bouche|0
+Loft|« ... Story » : téléréalité de 2001|0
+Chatter|Discuter en ligne|0
+Smiley|Visage :-) en texte|0
+Jtm|Je t'aime, en SMS|0
+Biz|Bisous, en SMS|0
+Stp|S'il te plaît, en SMS|0
+Myspace|Réseau social des musiciens (2003)|0
+Facebook|Réseau social au pouce bleu|0
+Wiki|Encyclopédie collaborative, en abrégé|0
+Buzzer|Faire le buzz|0
+People|Les célébrités|0
+Paparazzi|Photographe de stars|0
+Tuning|Customisation de voitures|0
+Jumpstyle|Danse sautée de 2007|0
+Emo|Ado à mèche et mélancolique|0
+Covoiturage|Partager sa voiture|0
+Lowcost|À bas prix|0
+Startup|Jeune pousse de la tech|0
+Nerd|Intello passionné, version anglaise|0
+Gamer|Joueur de jeux vidéo|0
+Lan|Partie en réseau entre potes|0
+Lagger|Subir des ralentissements en ligne|0
+Kick|Expulser d'une partie en ligne|0
+Ban|Exclure d'un forum|0
+Modo|Modérateur, en abrégé|0
+Spammer|Envoyer des messages en masse|0
+Hacker|Pirate informatique|0
+Pirater|Télécharger illégalement|0
+Emule|Logiciel de téléchargement d'antan|0
+Sonnerie|« ... polyphonique » du portable|0
+Clapet|Téléphone à ...|0
+Forfait|Abonnement téléphonique|0
+Énorme|Génial, incroyable|0
+Monstre|« Un ... délire » : énorme|0
+Vlog|Journal filmé|1
+Vlogueur|Il filme sa vie|1
+Unboxing|Déballage filmé|1
+Haul|Vidéo où l'on montre ses achats|1
+Hipster|Branché barbu à vélo vintage|1
+Vegan|Ni viande ni produit animal|1
+Flexitarien|Végétarien à temps partiel|1
+Brunch|Petit-déj copieux du dimanche|1
+Afterwork|Verre entre collègues après le boulot|1
+Spoil|Révélation de l'intrigue|1
+Teaser|Bande-annonce courte|1
+Fanfiction|Histoire écrite par des fans|1
+Cosplay|Se déguiser en personnage|1
+Twerk|Danse en secouant les fesses|1
+Floss|Danse des bras popularisée par un jeu vidéo|1
+Skin|Apparence d'un personnage en jeu|1
+Speedrun|Finir un jeu le plus vite possible|1
+Carry|Porter son équipe en jeu|1
+Toxique|Joueur ou ex insupportable|1
+Clutch|Retourner une situation désespérée|1
+Lourd|« C'est ... ! » : génial|1
+Frais|« T'es ... » : cool, sympa|1
+Propre|Réussi, bien fait|1
+Dégoûté|Déçu, écœuré|1
+Saoulé|Agacé, fatigué|1
+Lourdingue|Pénible, insistant|1
+Reup|Père, en verlan|1
+Reum|Mère, en verlan|1
+Cousin|Pote, en argot de quartier|1
+Date|Rendez-vous galant|1
+Friendzone|Zone de l'ami sans espoir|1
+Vrai|« En ... » : sérieusement|1
+Littéralement|Tic de langage des réseaux|1
+Bref|Série et tic pour conclure (2011)|1
+Wtf|Quoi ?!, en sigle anglais|1
+Omg|Oh mon Dieu, en sigle|1
+Tbt|Photo souvenir du jeudi|1
+Irl|Dans la vraie vie, en sigle|1
+Afk|Absent du clavier, en sigle|1
+Asap|Le plus vite possible, en sigle|1
+Craquage|Achat impulsif|1
+Fangirl|Fan hystérique|1
+Shipper|Rêver d'un couple fictif|1
+Flop|Échec, bide|1
+Trash|Vulgaire, provoc|1
+Hagra|Injustice, abus (de l'arabe)|1
+Hchouma|La honte (de l'arabe)|1
+Bsahtek|Bon appétit, ou félicitations (de l'arabe)|1
+Tieks|Quartier, cité|1
+Tess|Cité, en verlan|1
+Hendek|Attention ! (de l'arabe)|1
+Pookie|Petit surnom affectueux|2
+Situationship|Relation floue, ni couple ni amis|2
+Lovebombing|Couvrir l'autre d'attentions pour le manipuler|2
+Alpha|Mâle « ... » : dominant autoproclamé|2
+Mewing|Technique de mâchoire virale|2
+Looksmaxxing|Optimiser son apparence à l'extrême|2
+Glowup|Transformation physique réussie (2 mots)|2
+Ate|« She ... » : elle a tout déchiré|2
+Tea|« Spill the ... » : balancer les potins|2
+Cancel|Boycotter quelqu'un sur les réseaux|2
+Zoomer|Membre de la génération Z|2
+Cottagecore|Esthétique de la vie à la campagne|2
+Girlboss|Femme qui réussit, version Instagram|2
+Trend|Tendance virale|2
+Challenge|Défi viral|2
+Shadowban|Invisibilité discrète sur un réseau|2
+Algo|L'algorithme, en abrégé|2
+Doomscroller|Faire défiler sans fin les mauvaises nouvelles|2
+Jomo|Plaisir de rater quelque chose|2
+Burnout|Épuisement professionnel|2
+Déconfinement|Fin du confinement|2
+Couvrefeu|Interdiction de sortir le soir (2 mots)|2
+Crypto|Monnaie virtuelle, en abrégé|2
+Nft|Jeton numérique non fongible|2
+Bitcoin|Monnaie virtuelle star|2
+Métavers|Monde virtuel en ligne|2
+Deepfake|Fausse vidéo truquée par IA|2
+Prompt|Consigne donnée à une IA|2
+Nocap|Sans mentir (2 mots)|2
+Highkey|Clairement, carrément|2
+Bruh|Soupir d'exaspération|2
+Stan|Fan inconditionnel|2`;
 
 /* Mots réservés au niveau Moyen et Difficile (plus rares ou très régionaux) */
 const HARD = new Set(('TEUFEUR CHEBRAN GOLRI TEMA TEJ KEKE GAMOS MAILLE BIGUP ZARMA BIFFE NARVALO HESS CHARO POUCAVE BELEK CHOUF TISE ' +
   'APAGNAN CRAMPTE ICK NPC DEGUN ZOUZ LOWKEY CHOKBAR GASLIGHTER DELULU SAH ENJAILLER AMBIANCEUR KIFFANCE QLF TRYHARD RAGEQUIT ' +
   'KEBLO OUAM ZIVA TARPIN GAVE ZONZON CHOURAVER ZBEUL BASED BAIT NEPO AESTHETIC PICKME CRAIGNOS GUEDIN TECI REUSS METROSEXUEL ' +
-  'ADULESCENT MOULA DETER UBERISER SEUMER CRARI MISKINE BADER TEUBE CASSOS LOFTEUR FLOOD CREW SQUAD BRAINROT FOMO ERA').split(' '));
+  'ADULESCENT MOULA DETER UBERISER SEUMER CRARI MISKINE BADER TEUBE CASSOS LOFTEUR FLOOD CREW SQUAD BRAINROT FOMO ERA ' +
+  'KEUPON ZONARD SMURF MEULE CHIADER DESTROY SPACE RASOIR BARBANT POGO BOF YUPPIE BABACOOL LAISSEBETON PEUCHERE CAGOLE ' +
+  'DJEUNS TEKNIVAL POSSE BALTRINGUE GRATTEUR HALLU PSYCHOTER SAMPLER SCRATCHER RAGGA ZAPPETTE CEDE JUMPSTYLE EMULE CLAPET LAN MODO ' +
+  'LAGGER KICK TBT IRL AFK CARRY CLUTCH FLOSS REUP REUM HAGRA HCHOUMA BSAHTEK TIEKS TESS HENDEK TCHIP POOKIE MEWING LOOKSMAXXING ' +
+  'ATE TEA JOMO NFT HIGHKEY BRUH NOCAP SHADOWBAN DOOMSCROLLER COTTAGECORE STAN SHIPPER LOVEBOMBING SITUATIONSHIP GLOWUP ZOOMER ALGO METAVERS').split(' '));
 
-const ERA = {9:'90s',0:'2000s',1:'2010s',2:'2020s'};
+const ERA = {8:'80s',9:'90s',0:'2000s',1:'2010s',2:'2020s'};
 const SIZES = {s:{W:6,H:8,l:'Petite'}, m:{W:8,H:10,l:'Moyenne'}, l:{W:10,H:13,l:'Grande'}};
 const LEVELS = {
   f:{auto:true,  l:'Facile',    note:'Mots les plus connus, erreurs signalées en rose dès que tu tapes.'},
@@ -611,8 +868,12 @@ const rc = k => k.split(',').map(Number);
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
 
 const PREF = 'motsfleches-modernes:prefs';
-let M = {size:'m', level:'m', eras:['9','0','1','2']};
-try { const x = JSON.parse(localStorage.getItem(PREF)); if (x && SIZES[x.size] && LEVELS[x.level] && x.eras?.length) M = {...M, ...x}; } catch (e) {}
+let M = {size:'m', level:'m', eras:['8','9','0','1','2'], v:2};
+try { const x = JSON.parse(localStorage.getItem(PREF)); if (x && SIZES[x.size] && LEVELS[x.level] && x.eras?.length) {
+    // réglages d'avant les 80s : on coche les 80s si toutes les époques étaient cochées
+    if (!x.v && x.eras.length === 4) x.eras = ['8', ...x.eras];
+    M = {...M, ...x, v:2};
+  } } catch (e) {}
 
 function newGame() {
   const {size, level, eras} = M;
@@ -965,7 +1226,7 @@ function start(d) {
   S = st;
   S.rev ||= {}; S.giv ||= {};
   for (const k in S.giv) if (!S.rev[k]) delete S.ent[k];
-  S.giv = {}; S.eras ||= ['9','0','1','2']; S.size ||= 'm'; S.level ||= 'm';
+  S.giv = {}; S.eras ||= ['8','9','0','1','2']; S.size ||= 'm'; S.level ||= 'm';
   derive();
   const k = K(S.sel.r, S.sel.c);
   if (!cw[k]) selectWord(0);
