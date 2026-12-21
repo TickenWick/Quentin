@@ -20,6 +20,13 @@ Les étapes ci-dessous servent à faire la même chose à la main, puis à répa
 `Test-P2.bat` démarre l'appareil normalement sur p2, pour une seule fois : aucun
 `saveenv`, le démarrage suivant revient sur p3. Il crée `test-p2-DATE.txt`.
 
+## Réparer en recopiant le système sain
+
+`Reparer.bat` recopie p6 vers p7 (applications) puis p2 vers p3 (système), après
+contrôles et accord (`OUI`), et compare chaque copie à sa source. Il ne modifie
+ni p2, ni p6, ni la configuration U-Boot. À utiliser seulement si `Test-P2.bat`
+affiche le menu normalement. En cas d'échec, `Test-P2.bat` fonctionne toujours.
+
 ## Analyser un fichier `.lgu`
 
 Glisser le fichier sur `Analyse-LGU.bat` (avec `Analyse-LGU.ps1` à côté). Il
@@ -45,7 +52,7 @@ Dans les deux cas, contrôler le transfert :
 cksum /dev/mnd.sh
 ```
 
-Résultat attendu : `2866717977 18587`. Sinon, recommencer le transfert. `/dev` est en RAM :
+Résultat attendu : `310093323 21726`. Sinon, recommencer le transfert. `/dev` est en RAM :
 le script est à renvoyer après chaque redémarrage.
 
 ## 2. Diagnostiquer

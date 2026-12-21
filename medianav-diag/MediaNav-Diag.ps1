@@ -1,7 +1,8 @@
-﻿# Diagnostic Media Nav par le port série. Ne répare rien et n'écrit rien sur l'eMMC.
+﻿# Diagnostic Media Nav par le port série. Sans -Reparer, n'écrit rien sur l'eMMC
+# (-TestP2 démarre l'appareil normalement, qui écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [int]$Duree = 120)
+      [switch]$TestP2, [switch]$Reparer, [string]$Accord, [int]$Duree = 120)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -162,6 +163,7 @@ $serie = $null
 $code = 1
 try {
     if ($TestP2) { Write-Host '=== Test de démarrage sur p2 (temporaire) ===' -ForegroundColor Cyan }
+    elseif ($Reparer) { Write-Host '=== Réparation : copie du système sain (p2, p6) vers p3 et p7 ===' -ForegroundColor Cyan }
     else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
     $source = Join-Path $PSScriptRoot 'mnd.sh'
     if (-not (Test-Path $source)) { throw 'mnd.sh doit être dans le même dossier que ce programme (extraire tout le ZIP).' }
@@ -237,6 +239,29 @@ try {
     if (-not $bon) { throw 'Transfert non conforme (ou md5sum absent) : rien n''a été lancé.' }
     Write-Host 'Transfert vérifié.' -ForegroundColor Green
 
+    if ($Reparer) {
+        Write-Host 'Contrôles avant réparation (rien n''est écrit)...'
+        $v = Commande 'sh /dev/mnd.sh clone verif' 900 $true
+        Write-Host ''
+        if ($v -match 'CLONE-INUTILE') {
+            Write-Host "Les copies sont déjà faites. Coupe l'alimentation 5 secondes, puis rallume." -ForegroundColor Green
+            $code = 0
+            return
+        }
+        if ($v -notmatch 'CLONE-POSSIBLE') { throw "Contrôle refusé : rien n'a été écrit." }
+        Write-Host ''
+        Write-Host 'p3 et p7 (système en panne) vont être REMPLACÉES par une copie de p2 et p6.' -ForegroundColor Yellow
+        Write-Host 'p2 et p6 ne sont pas modifiées. Ne coupe ni le courant ni le PC pendant la copie.' -ForegroundColor Yellow
+        if (-not $Accord) { $Accord = Read-Host 'Tape OUI pour réparer' }
+        if ($Accord -cne 'OUI') { throw "Réparation annulée : rien n'a été écrit." }
+        $v = Commande 'echo OUI | sh /dev/mnd.sh clone' 900 $true
+        Write-Host ''
+        if ($v -notmatch 'CLONE-REUSSI') { throw 'La copie a échoué. p2 et p6 sont intactes : Test-P2.bat fonctionne toujours.' }
+        Write-Host "RÉPARATION TERMINÉE ET VÉRIFIÉE. Coupe l'alimentation 5 secondes, puis rallume." -ForegroundColor Green
+        Write-Host "L'autoradio doit démarrer tout seul, sans ce programme."
+        $code = 0
+        return
+    }
     [void](Commande 'umount /dev/p3 2> /dev/null' 15)
     $rapport = Commande "sh /dev/mnd.sh diag$option" 300 $true
     if ($script:env_uboot) { $rapport += "`n--- printenv`n" + $script:env_uboot }
@@ -267,7 +292,7 @@ try {
     Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
 } finally {
     if ($serie -and $serie.IsOpen) { $serie.Close() }
-    if ($code -ne 0 -and $journal.Length -gt 0) {
+    if (($code -ne 0 -or $Reparer) -and $journal.Length -gt 0) {
         $trace = Join-Path $Dossier ('journal-serie-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
         [IO.File]::WriteAllText($trace, $journal.ToString())
         Write-Host "Envoie ce fichier : $trace" -ForegroundColor Cyan

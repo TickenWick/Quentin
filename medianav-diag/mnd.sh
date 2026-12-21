@@ -492,10 +492,90 @@ flash() {   # $@ = image complete, ou morceaux de backup dans l'ordre
   ok "image ecrite et verifiee. Ensuite : fsck, puis diag."
 }
 
+# ---------- copie du systeme sain (p2, p6) vers le systeme casse (p3, p7) ----------
+PAIRS=${PAIRS:-/dev/mmcblk0p6:/dev/mmcblk0p7 /dev/mmcblk0p2:/dev/mmcblk0p3}
+
+# Nombre de fichiers de la partition $1, dans NF. 0 si elle n'est pas montable.
+nfiles() {
+  NF=0
+  read -r cl < /proc/cmdline
+  case " $cl " in *" root=$1 "*) NF=$(find / -xdev -type f | wc -l); NF=$((NF)); return;; esac
+  [ -d "$W.m" ] || mkdir "$W.m" || die "impossible de creer $W.m"
+  mount -t ext4 -o ro,noload "$1" "$W.m" 2> /dev/null || return
+  NF=$(find "$W.m" -xdev -type f | wc -l); NF=$((NF))
+  umount "$W.m" || die "$1 reste monte"
+}
+
+sum() { dd if="$1" bs=1048576 2> "$W.err" | $H; }
+
+# Refus si $1 est montee en ecriture ; $2 = strict : refus si montee du tout
+free() {
+  read -r cl < /proc/cmdline
+  isroot=; case " $cl " in *" root=$1 "*) isroot=1;; esac
+  [ -n "$isroot" ] && [ -n "$2" ] && die "$1 est la racine active"
+  mo=
+  while read -r m1 m2 m3 m4 m5; do
+    if [ "$m1" = "$1" ]; then
+      [ -n "$2" ] && die "$1 est monte sur $m2"
+      mo=$m4
+    fi
+    [ -n "$isroot" ] && [ "$m2" = / ] && mo=$m4
+  done < /proc/mounts
+  case ",$mo," in *,rw,*) die "$1 est monte en ecriture, copie impossible";; esac
+}
+
+clone() {   # $1 = verif : controles seuls, sans ecriture
+  local todo x s d a b c h i n ns nd
+  have find || die "find absent"
+  [ -n "$H" ] || die "aucun outil de controle"
+  todo=
+  for x in $PAIRS; do
+    s=${x%%:*}; d=${x##*:}
+    [ -b "$s" ] && [ -b "$d" ] || die "$s ou $d absent"
+    read -r a < "/sys/class/block/${s##*/}/size"
+    read -r b < "/sys/class/block/${d##*/}/size"
+    [ "$a" = "$b" ] || die "$s et $d n'ont pas la meme taille"
+    free "$s"; free "$d" strict
+    nfiles "$s"; ns=$NF
+    nfiles "$d"; nd=$NF
+    info "$s : $ns fichiers, $d : $nd fichiers, $((a/2048)) Mio"
+    [ "$ns" -ge 50 ] || die "$s ne semble pas complet : rien n'est copie"
+    if [ "$nd" -ge "$ns" ]; then
+      [ "$(sum "$s")" = "$(sum "$d")" ] || die "$d semble deja complet mais differe : rien n'est copie"
+      ok "$d est deja identique a $s"
+    else
+      todo="$todo $x"
+    fi
+  done
+  [ -n "$todo" ] || { ok "CLONE-INUTILE : tout est deja copie"; return; }
+  [ "$1" = verif ] && { ok "CLONE-POSSIBLE :$todo"; return; }
+  confirm "contenu remplace :$todo (source:destination)"
+  for x in $todo; do
+    s=${x%%:*}; d=${x##*:}
+    echo "     lecture de controle de $s"
+    dd if="$s" of=/dev/null bs=1048576 2> /dev/null || die "$s illisible : rien n'est ecrit sur $d"
+    h=$(sum "$s")
+    read -r a < "/sys/class/block/${s##*/}/size"
+    n=$((a/2048)); [ $((n*2048)) -eq "$a" ] || die "taille de $s inattendue"
+    i=0
+    while [ $i -lt $n ]; do
+      c=50; [ $((n-i)) -lt 50 ] && c=$((n-i))
+      dd if="$s" of="$d" bs=1048576 skip=$i seek=$i count=$c conv=notrunc 2> "$W.err" || die "ecriture en echec sur $d a $i Mio"
+      sync
+      i=$((i+c)); echo "     $d : $i / $n Mio"
+    done
+    flushc
+    echo "     verification de $d"
+    [ "$(sum "$d")" = "$h" ] || die "$d differe de $s apres copie"
+    ok "$d est identique a $s"
+  done
+  ok "CLONE-REUSSI"
+}
+
 main() {
   a=$1; [ $# -gt 0 ] && shift
   case $a in
-    diag|scan|backup|sectors|fsck|fix|flash) prep;;
+    diag|scan|backup|sectors|fsck|fix|flash|clone) prep;;
     *)
       echo "usage : sh $0 COMMANDE"
       echo "  diag [rapide]        diagnostic complet, sans ecriture"
@@ -505,6 +585,7 @@ main() {
       echo "  fsck                 repare le systeme de fichiers"
       echo "  fix                  recopie depuis p2 ce qui manque aux services"
       echo "  flash IMG...         reecrit p3 depuis une image propre"
+      echo "  clone [verif]        recopie p6 vers p7 et p2 vers p3"
       exit 2;;
   esac
   case $a in fsck) dofsck;; *) $a "$@";; esac
