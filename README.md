@@ -28,4 +28,6 @@ Le jeu tient dans un seul fichier : `game/index.html` (HTML5 + Canvas, aucune d�
 - **Boutique** (payée en orbes) : 8 drones, améliorations de durée des bonus (3 niveaux), boucliers de départ, 4 décors, 4 musiques.
 - **Défis du jour** (3 par jour) et **14 succès**, qui rapportent des orbes.
 - **Cycle jour / nuit** aléatoire pendant la partie.
+- **Obstacles spéciaux** : mines flottantes (15 pts), portes laser (35 pts), portes qui se referment (50 pts).
+- **Boss** tous les 25 points : attrape les éclairs pour lui tirer dessus.
 - **Classement en ligne** (Supabase, voir `supabase.sql`).
