@@ -1,0 +1,70 @@
+# mnd : diagnostic et réparation du rootfs (`mmcblk0p3`)
+
+Un seul script shell, à lancer depuis p2 (`init=/bin/sh`). `diag` et `scan`
+n'écrivent rien sur l'eMMC ; toute écriture sur p3 demande de taper `OUI`.
+
+## 1. Transférer le script
+
+**Clé USB (FAT32)**, si p2 la reconnaît :
+
+```
+mkdir /dev/usb
+mount -t vfat /dev/sda1 /dev/usb
+cp /dev/usb/mnd.sh /dev/mnd.sh
+```
+
+**Ou Tera Term** : dans *Setup > Serial port*, régler *Transmit delay* à
+1 ms/char et 20 ms/line. Taper `cat > /dev/mnd.sh`, envoyer le fichier avec
+*File > Send file* (sans *Binary*), puis faire Entrée si besoin et Ctrl+D.
+
+Dans les deux cas, contrôler le transfert :
+
+```
+cksum /dev/mnd.sh
+```
+
+Résultat attendu : `1682484049 18411`. Sinon, recommencer le transfert. `/dev` est en RAM :
+le script est à renvoyer après chaque redémarrage.
+
+## 2. Diagnostiquer
+
+Activer *File > Log* dans Tera Term, puis :
+
+```
+umount /dev/p3
+sh /dev/mnd.sh diag
+```
+
+Le `umount` (erreur sans gravité si p3 n'est pas monté) permet le contrôle ext4.
+`diag rapide` saute la lecture des secteurs.
+
+## 3. Réparer
+
+Alimentation stable obligatoire. Toujours commencer par la sauvegarde :
+
+```
+sh /dev/mnd.sh backup /dev/usb
+```
+
+| Constat | Commandes, dans l'ordre |
+|---|---|
+| Secteurs illisibles | `sectors`, `fsck`, `diag` |
+| Fichiers absents, secteurs sains | `fsck`, `fix`, `diag` |
+| Très nombreux fichiers absents | `flash IMAGE`, `fsck`, `diag` |
+
+- `sectors` relit chaque bloc 5 fois et réécrit ceux qui répondent.
+  `sectors IMAGE` prend le contenu dans une image **de cette même partition**
+  faite avant la panne (pas le `backup` actuel : il contient des zéros à ces
+  endroits). `sectors zero` est le dernier recours : le contenu est perdu.
+- `fix` recopie depuis p2 les programmes et bibliothèques absents ou vides des
+  services listés, recrée `/var/run` et remplace le faux `openvt`. Il n'écrase
+  aucun autre fichier non vide. Autre source saine : `D=/dev/sain sh /dev/mnd.sh fix`.
+- Revenir en arrière : `flash /dev/usb/mmcblk0p3.0 /dev/usb/mmcblk0p3.1 ...`
+  (tous les morceaux, dans l'ordre).
+
+## Limites
+
+- Un script ne répare pas une puce : réécrire un bloc donne à l'eMMC l'occasion
+  de le remplacer par un bloc de réserve. Un `ECHEC d'ecriture` ou des blocs
+  qui réapparaissent indiquent une eMMC à remplacer.
+- Testé sur PC avec des partitions simulées, pas sur un vrai Media Nav.
