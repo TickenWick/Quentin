@@ -2,7 +2,7 @@
 # (-TestP2 démarre l'appareil normalement, qui écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [string]$Accord, [int]$Duree = 120)
+      [switch]$TestP2, [switch]$Reparer, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -42,6 +42,7 @@ function Envoyer([string[]]$lignes) {
     Start-Sleep -Milliseconds 300
     [void](Lire)
     $n = 0
+    $muettes = 0
     foreach ($l in $lignes) {
         $script:tampon = ''
         $serie.Write($l + "`n")
@@ -50,6 +51,8 @@ function Envoyer([string[]]$lignes) {
         while (-not $script:tampon.Contains("`n") -and (Get-Date) -lt $fin) {
             if (-not (Lire)) { Start-Sleep -Milliseconds 1 }
         }
+        if ($script:tampon.Contains("`n")) { $muettes = 0 } else { $muettes++ }
+        if ($muettes -ge 4) { throw "L'autoradio s'est tu pendant l'envoi : il s'est probablement éteint. Rien n'a été écrit dans sa mémoire." }
         $n++
         if ($n % 25 -eq 0) { Write-Progress -Activity 'Envoi du script' -PercentComplete (100 * $n / $lignes.Count) }
     }
@@ -252,6 +255,20 @@ try {
         Write-Host ''
         Write-Host 'p3 et p7 (système en panne) vont être REMPLACÉES par une copie de p2 et p6.' -ForegroundColor Yellow
         Write-Host 'p2 et p6 ne sont pas modifiées. Ne coupe ni le courant ni le PC pendant la copie.' -ForegroundColor Yellow
+        Write-Host ''
+        Write-Host "Test de stabilité de $([int]($Endurance / 60)) minutes, en lecture seule. Ne touche à rien..."
+        $debut = Get-Date
+        while (((Get-Date) - $debut).TotalSeconds -lt $Endurance) {
+            foreach ($x in 'mmcblk0p2', 'mmcblk0p6') {
+                try { $l = Commande "dd if=/dev/$x of=/dev/null bs=1048576 count=200 && echo LU''OK" 25 }
+                catch { throw "L'autoradio s'est éteint après $([int]((Get-Date) - $debut).TotalSeconds) secondes de test. Rien n'a été écrit. Vérifie l'alimentation avant de réessayer." }
+                if ($l -notmatch 'LUOK') { throw "Lecture de $x impossible. Rien n'a été écrit." }
+            }
+            Write-Progress -Activity 'Test de stabilité' -Status "$([int]((Get-Date) - $debut).TotalSeconds) / $Endurance secondes"
+            Start-Sleep -Seconds 1
+        }
+        Write-Progress -Activity 'Test de stabilité' -Completed
+        Write-Host 'Alimentation stable.' -ForegroundColor Green
         if (-not $Accord) { $Accord = Read-Host 'Tape OUI pour réparer' }
         if ($Accord -cne 'OUI') { throw "Réparation annulée : rien n'a été écrit." }
         $v = Commande 'echo OUI | sh /dev/mnd.sh clone' 900 $true
