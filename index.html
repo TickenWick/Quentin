@@ -96,6 +96,11 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .mc{max-width:520px;margin:0 auto;display:grid;gap:14px}
 .mc h2{font:400 clamp(34px,10vw,52px)/1.05 Bungee,Impact,sans-serif;margin:8px 0 0}
 .mc .sub{margin:0}
+.daily{background:var(--clue);border:3px solid var(--line);border-radius:16px;box-shadow:6px 6px 0 var(--line);padding:14px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.daily h3{margin:0;font:400 20px/1.1 Bungee,Impact,sans-serif}
+.daily p{margin:4px 0 0;font-size:14px;font-weight:800}
+.dplay{flex:none;border:3px solid var(--line);background:var(--pink);color:#fff;border-radius:12px;min-height:50px;padding:0 16px;font:400 18px/1 Bungee,Impact,sans-serif;box-shadow:4px 4px 0 var(--line)}
+.dplay.ok{background:var(--paper);color:var(--ink)}
 .menu-set{background:var(--paper);border:3px solid var(--line);border-radius:16px;box-shadow:6px 6px 0 var(--line);padding:16px;gap:16px}
 .menu-set h3{font-size:16px;margin-bottom:6px}
 .play{border:3px solid var(--line);background:var(--pink);color:#fff;border-radius:14px;min-height:58px;font:400 24px/1 Bungee,Impact,sans-serif;box-shadow:5px 5px 0 var(--line);margin-top:6px}
@@ -172,6 +177,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
   <div class="mc">
     <h2 id="menu-t">Mots fléchés</h2>
     <p class="sub">L'argot des 80s à aujourd'hui. Choisis ta grille.</p>
+    <div class="daily"><div><h3>Grille du jour</h3><p id="daily-p"></p></div><button class="dplay" id="daily">Jouer</button></div>
     <div class="set menu-set">
       <div><h3>Taille de la grille</h3>
         <div class="seg" id="sz">
@@ -204,7 +210,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 </div>
 
 <div id="win" role="dialog" aria-modal="true" aria-labelledby="win-t">
-  <div class="card"><h2 id="win-t">Validé !</h2><p id="win-p"></p><div class="wb"><button class="aide" id="win-see">Voir la grille</button><button class="new" id="win-new">Nouvelle grille</button></div></div>
+  <div class="card"><h2 id="win-t">Validé !</h2><p id="win-p"></p><div class="wb"><button class="aide" id="win-see">Voir la grille</button><button class="aide" id="win-share" hidden>Partager</button><button class="new" id="win-new">Nouvelle grille</button></div></div>
 </div>
 <div id="def" role="dialog" aria-modal="true" aria-label="Définition">
   <div class="card"><div id="def-b"></div><div class="wb"><button class="aide" id="def-x">Fermer</button></div></div>
@@ -1369,10 +1375,15 @@ const LEVELS = {
   d:{auto:false, l:'Difficile', note:'Les mots les plus pointus en priorité, à toi de vérifier.'}
 };
 const KEY = 'motsfleches-modernes:v1';
+const KEYD = 'motsfleches-modernes:daily';
 const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/gi,'OE').toUpperCase().replace(/[^A-Z]/g,'');
 const esc = s => String(s).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
 const $ = id => document.getElementById(id);
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+/* Hasard : Math.random pour les grilles libres, hasard « à graine » pour la grille du jour (la même pour tous) */
+let rnd = Math.random;
+const seeded = a => () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const K = (r, c) => r + ',' + c;
 
 const DICT = [];
@@ -1392,10 +1403,10 @@ const DICT = [];
    ou juste au-dessus / à gauche de sa première lettre (flèche coudée).
    Une case définition contient au plus deux définitions. */
 const ORDER = {RD:0, R:1, DR:2, D:3};
-function generate(pool, W, H, level, seen = {}) {
+function generate(pool, W, H, level, seen = {}, tries = 0) {
   let best = null, bestScore = -Infinity;
   const t0 = performance.now();
-  for (let at = 0; at < 400 && performance.now() - t0 < 900; at++) {
+  for (let at = 0; tries ? at < tries : (at < 400 && performance.now() - t0 < 900); at++) {
     // ordre aléatoire, mais les expressions les moins vues passent en premier (rotation)
     let ws = shuffle(pool.filter(x => x.a.length <= Math.max(W, H)));
     ws.sort((x, y) => (seen[x.a] | 0) - (seen[y.a] | 0) || (level === 'd' ? y.h - x.h : 0));
@@ -1438,8 +1449,8 @@ function generate(pool, W, H, level, seen = {}) {
     // premier mot
     const first = ws.shift();
     for (let k = 0; k < 40; k++) {
-      const d = Math.random() < .5 ? 0 : 1;
-      const r = Math.random() * H | 0, c = Math.random() * W | 0;
+      const d = rnd() < .5 ? 0 : 1;
+      const r = rnd() * H | 0, c = rnd() * W | 0;
       const res = test(first.a, r, c, d);
       if (res) { put(first, r, c, d, res.o); break; }
     }
@@ -1454,7 +1465,7 @@ function generate(pool, W, H, level, seen = {}) {
         const consider = (r, c, d) => {
           const res = test(w.a, r, c, d);
           if (!res || (!res.x && !res.o.shared)) return;
-          const s = res.x * 4 + (res.o.shared ? 2.5 : 0) + (res.o.bent ? 0 : .8) + w.a.length * .25 + Math.random() * 1.5;
+          const s = res.x * 4 + (res.o.shared ? 2.5 : 0) + (res.o.bent ? 0 : .8) + w.a.length * .25 + rnd() * 1.5;
           if (s > bs) { bs = s; bestC = [r, c, d, res.o]; }
         };
         for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
@@ -1508,7 +1519,7 @@ const curWord = () => cw[K(S.sel.r, S.sel.c)][S.sel.d];
 const locked = k => !!(S.giv[k] || S.rev[k]);
 const rc = k => k.split(',').map(Number);
 
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { try { localStorage.setItem(S.daily ? KEYD : KEY, JSON.stringify(S)); } catch (e) {} }
 
 const PREF = 'motsfleches-modernes:prefs';
 let M = {size:'m', level:'m', eras:['8','9','0','1','2'], v:2};
@@ -1756,7 +1767,9 @@ function checkWin(quiet) {
   S.done = true;
   if (quiet) { paint(); save(); toast('Voici la solution. Touche un mot pour voir sa définition'); return; }
   const n = Object.keys(S.rev).length, t = S.t | 0;
-  $('win-p').textContent = `Grille ${LEVELS[S.level].l.toLowerCase()} bouclée en ${Math.floor(t / 60)} min ${t % 60} s` +
+  $('win-share').hidden = !S.daily;
+  $('win-p').textContent = S.daily ? `Grille du jour (${ERA[S.eras[0]]}) bouclée en ${Math.floor(t / 60)} min ${t % 60} s` + (n ? `, avec ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}.` : ', sans aucun indice.') + ' Reviens demain pour la suivante !' :
+    `Grille ${LEVELS[S.level].l.toLowerCase()} bouclée en ${Math.floor(t / 60)} min ${t % 60} s` +
     (n ? `, avec ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}.` : ', sans aucun indice. Le GOAT.') + ' Touche un mot de la grille pour voir sa définition.';
   $('win').classList.add('show');
   paint(); save();
@@ -1789,7 +1802,12 @@ function paintMenu() {
   $('lv').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === M.level));
   $('eras').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', M.eras.includes(b.dataset.e)));
   $('lvnote').textContent = LEVELS[M.level].note;
-  $('resume').hidden = !S || S.done;
+  $('resume').hidden = !loadSaved(KEY, x => !x.done);
+  const di = dailyInfo(), dd = loadSaved(KEYD, x => x.daily === di.d);
+  const [y, mo, da] = di.d.split('-');
+  $('daily-p').textContent = `${da}/${mo} · spéciale ${ERA[di.e]} · la même pour tout le monde`;
+  $('daily').textContent = !dd ? 'Jouer' : dd.done ? 'Revoir' : 'Reprendre';
+  $('daily').classList.toggle('ok', !!dd?.done);
   try { localStorage.setItem(PREF, JSON.stringify(M)); } catch (e) {}
 }
 function openMenu() {
@@ -1826,7 +1844,20 @@ $('win-new').addEventListener('click', openMenu);
 $('win-see').addEventListener('click', () => $('win').classList.remove('show'));
 $('win').addEventListener('click', e => { if (e.target.id === 'win') $('win').classList.remove('show'); });
 $('play').addEventListener('click', () => { $('menu').classList.remove('show'); newGame(); });
-$('resume').addEventListener('click', () => { $('menu').classList.remove('show'); sizeGrid(); });
+$('resume').addEventListener('click', () => {
+  $('menu').classList.remove('show');
+  if (!S || S.daily) { const x = loadSaved(KEY); if (x) { adopt(x); return; } }
+  sizeGrid();
+});
+$('daily').addEventListener('click', () => { $('menu').classList.remove('show'); playDaily(); });
+$('win-share').addEventListener('click', async () => {
+  const t = S.t | 0, n = Object.keys(S.rev).length, [y, mo, da] = S.daily.split('-');
+  const txt = `Mots fléchés du jour ${da}/${mo} (${ERA[S.eras[0]]}) : bouclé en ${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s` +
+    (n ? `, ${n} lettre${n > 1 ? 's' : ''} dévoilée${n > 1 ? 's' : ''}` : ', sans indice') + ' 🧩';
+  const url = /github\.io$/.test(location.hostname) ? location.origin + location.pathname : '';
+  try { if (navigator.share) { await navigator.share({text: txt, url: url || undefined}); return; } } catch (e) { if (e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url ? `${txt}\n${url}` : txt); toast('Résultat copié, colle-le à tes amis'); } catch (e) { toast(txt); }
+});
 $('sz').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b) { M.size = b.dataset.s; paintMenu(); } });
 $('lv').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b) { M.level = b.dataset.l; paintMenu(); } });
 $('eras').addEventListener('click', e => {
@@ -1921,12 +1952,34 @@ let firstTime = false;
 try { firstTime = !localStorage.getItem(TUTO); } catch (e) {}
 if (firstTime) openTuto();
 
+/* ---------- Grille du jour ---------- */
+const DAY_ERAS = ['8', '9', '0', '1', '2'];
+const today = () => new Intl.DateTimeFormat('fr-CA', {timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date());
+function dailyInfo() { const d = today(); return {d, e: DAY_ERAS[hashStr('epoque' + d) % DAY_ERAS.length]}; }
+function loadSaved(key, ok = () => true) {
+  try { const x = JSON.parse(localStorage.getItem(key)); if (valid(x) && ok(x)) return x; } catch (e) {}
+  return null;
+}
+function playDaily() {
+  const {d, e} = dailyInfo();
+  const st = loadSaved(KEYD, x => x.daily === d);
+  if (st) { adopt(st); return; }
+  // même graine, même dictionnaire, même nombre d'essais : la même grille sur tous les téléphones
+  rnd = seeded(hashStr('grille' + d));
+  let puz;
+  try { puz = generate(DICT.filter(x => x.e === e), 8, 10, 'm', {}, 80); } finally { rnd = Math.random; }
+  S = {puz, ent:{}, giv:{}, rev:{}, sel:null, t:0, done:false, size:'m', level:'m', eras:[e], daily:d};
+  derive();
+  const w0 = S.puz.words[0];
+  const [r, c] = rc(cellsOf(w0)[0]);
+  S.sel = {r, c, d: w0.d};
+  setup(); save();
+  toast(`Grille du jour : spéciale ${ERA[e]}`);
+}
+
 /* ---------- Démarrage ---------- */
 const valid = d => d && d.puz && Array.isArray(d.puz.words) && d.puz.words.length && d.puz.words[0].ct && d.sel && d.ent;
-function start(d) {
-  let st = valid(d) ? d : null;
-  if (!st) { try { const x = JSON.parse(localStorage.getItem(KEY)); if (valid(x)) st = x; } catch (e) {} }
-  if (!st) { openMenu(); return; }
+function adopt(st) {
   S = st;
   S.rev ||= {}; S.giv ||= {};
   for (const k in S.giv) if (!S.rev[k]) delete S.ent[k];
@@ -1936,6 +1989,12 @@ function start(d) {
   if (!cw[k]) selectWord(0);
   else if (cw[k][S.sel.d] < 0) S.sel.d = 1 - S.sel.d;
   setup();
+}
+function start(d) {
+  let st = valid(d) ? d : null;
+  if (!st) { try { const x = JSON.parse(localStorage.getItem(KEY)); if (valid(x)) st = x; } catch (e) {} }
+  if (!st) { openMenu(); return; }
+  adopt(st);
   openMenu();
 }
 const hot = window.claude?.hot;
