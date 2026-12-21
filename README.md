@@ -18,3 +18,5 @@ Pour réserver un mot aux niveaux moyen et difficile, ajoute sa réponse dans `H
 ## Installer sur iPhone
 
 Une fois le site en ligne (GitHub Pages), ouvre l'adresse dans Safari, puis Partager → « Sur l'écran d'accueil ». Le jeu s'ouvre alors en plein écran avec sa propre icône et fonctionne même sans connexion.
+
+Guide pas à pas pour les débutants : https://tickenwick.github.io/mots-fleches/installer.html

@@ -120,6 +120,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
 .dots{display:flex;gap:8px;justify-content:center}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line);opacity:.25}.dots i.on{opacity:1;background:var(--pink)}
 .tb{display:flex;gap:10px}.tb button{flex:1}
 .skip{border:2px solid var(--line);background:var(--paper);border-radius:12px;min-height:52px;font-weight:900}
+.inst{display:block;text-align:center;text-decoration:none;color:var(--ink);border:2px solid var(--line);background:var(--clue);border-radius:12px;padding:12px;font-weight:900}.inst[hidden]{display:none}
 .howto{background:none;border:0;text-decoration:underline;font-weight:800;padding:6px;justify-self:center}
 
 #win,#def{position:fixed;inset:0;display:none;place-items:center;background:rgba(15,13,28,.55);padding:20px;z-index:10}
@@ -197,6 +198,7 @@ h1{font:400 clamp(20px,5.6vw,40px)/1.05 Bungee,Impact,sans-serif;margin:0;white-
     <button class="play" id="play">Jouer</button>
     <p class="tip">Touche une case pour écrire, une définition pour aller à son mot, et deux fois une case pour changer de sens. Ta partie est gardée sur cet appareil.</p>
     <button class="resume" id="resume">Reprendre ma partie</button>
+    <a class="inst" id="inst" href="installer.html" hidden>📲 Mettre le jeu sur mon iPhone</a>
     <button class="howto" id="howto">Comment jouer ?</button>
   </div>
 </div>
@@ -1914,6 +1916,7 @@ function closeTuto() { $('tuto').classList.remove('show'); try { localStorage.se
 $('tuto-next').addEventListener('click', () => { if (tStep < TSTEPS.length - 1) { tStep++; paintTuto(); } else closeTuto(); });
 $('tuto-skip').addEventListener('click', () => { if (tStep) { tStep--; paintTuto(); } else closeTuto(); });
 $('howto').addEventListener('click', openTuto);
+if (/github\.io$/.test(location.hostname) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 0) $('inst').hidden = false;
 let firstTime = false;
 try { firstTime = !localStorage.getItem(TUTO); } catch (e) {}
 if (firstTime) openTuto();
