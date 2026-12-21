@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Devine le meme">
+<meta name="theme-color" content="#ffd60a">
+<title>Devine le meme</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd60a,#141414);--card:light-dark(#fff,#232323);--ink:light-dark(#141414,#fff6cc);--sub:light-dark(#4a4300,#c9c09a);--pink:#ff2e63;--ok:#12b76a;--bad:#e5484d;--y:#ffd60a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:480px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));min-height:100vh;display:flex;flex-direction:column}
+h1{font-size:46px;line-height:1.02;font-weight:900;margin:20px 0 8px}
+h2{font-size:28px;line-height:1.1;font-weight:900;margin:8px 0 12px}
+p{margin:0 0 12px}
+a{color:inherit;font-weight:700}
+button{font:inherit;cursor:pointer;border:0;border-radius:16px;min-height:52px;color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+.big{background:var(--ink);color:var(--bg);font-weight:900;font-size:20px;width:100%;box-shadow:0 5px 0 var(--pink)}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 var(--pink)}
+.ghost{background:transparent;border:2px solid var(--ink);font-weight:700;width:100%}
+.row{display:grid;gap:10px}
+.modes{display:grid;gap:10px;margin:8px 0 16px}
+.mode{background:var(--card);border:3px solid var(--ink);text-align:start;padding:10px 16px;font-weight:700}
+.mode small{display:block;font-weight:500;color:var(--sub);font-size:14px}
+.mode[aria-pressed=true]{background:var(--pink);color:#fff}.mode[aria-pressed=true] small{color:#ffe0e8}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.pill{background:var(--card);border:2px solid var(--ink);border-radius:99px;padding:4px 12px;font-size:15px}
+.bar{height:10px;background:var(--card);border:2px solid var(--ink);border-radius:99px;margin:12px 0;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pink);transition:width .25s linear}
+.stage{position:relative;background:#000;border:3px solid var(--ink);border-radius:22px;overflow:hidden;box-shadow:6px 6px 0 var(--ink);margin:4px 0 6px;aspect-ratio:1;display:grid;place-items:center;color:#fff}
+.stage img,.stage video{width:100%;height:100%;object-fit:contain;display:block}
+.stage .tag{position:absolute;top:10px;left:10px;background:var(--y);color:#111;font-weight:900;font-size:13px;border-radius:8px;padding:2px 8px}
+.by{font-size:13px;color:var(--sub);text-align:end;margin:0 0 12px}
+.q{font-weight:900;font-size:22px;margin-bottom:10px}
+.opts{display:grid;gap:10px}
+.opt{background:var(--card);border:3px solid var(--ink);font-weight:700;text-align:start;padding:10px 16px;display:flex;gap:12px;align-items:center;font-size:17px}
+.opt b{flex:none;width:28px;height:28px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:14px}
+.opt.ok{background:var(--ok);color:#fff;border-color:var(--ok);opacity:1}.opt.bad{background:var(--bad);color:#fff;border-color:var(--bad);opacity:1}
+.opt.gone{opacity:.25;pointer-events:none}
+.tools{display:flex;gap:10px;margin-top:14px}
+.tools button{flex:1;background:var(--card);border:2px solid var(--ink);font-weight:700;font-size:15px}
+.fact{background:var(--card);border:3px solid var(--ink);border-radius:16px;padding:12px 16px;margin:14px 0}
+.fact strong{display:block;font-size:18px}
+.pop{position:fixed;left:50%;top:22%;transform:translate(-50%,0);font-weight:900;font-size:34px;color:var(--pink);pointer-events:none;animation:up .9s forwards;text-shadow:2px 2px 0 var(--ink);z-index:9}
+@keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
+.score{font-size:84px;font-weight:900;line-height:1;text-align:center;margin:12px 0 0}
+.rank{text-align:center;font-weight:900;font-size:24px;margin:6px 0 16px}
+.recap{display:grid;gap:6px;margin:0 0 16px;padding:0;list-style:none}
+.recap li{background:var(--card);border-radius:12px;padding:8px 12px;display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.recap li span:last-child{font-weight:900}
+label{display:block;font-weight:700;margin:12px 0 4px}
+input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:2px solid var(--ink);border-radius:12px;padding:10px 12px;min-height:46px}
+ol{padding-inline-start:20px}ol li{margin-bottom:6px}
+.err{color:var(--bad);font-weight:700;margin:10px 0}
+.status{font-size:14px;color:var(--sub);text-align:center;margin:10px 0 0}
+.spin{width:44px;height:44px;border-radius:50%;border:5px solid #444;border-top-color:var(--pink);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{font-size:13px;color:var(--sub);text-align:center;margin-top:auto;padding-top:20px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"><h1>Devine le meme</h1></main>
+<script>
+{
+/* n : nom du meme · s : recherche GIPHY · l : réplique culte (facultatif) */
+const MEMES=[
+{n:"This Is Fine",s:"this is fine dog fire",l:"This is fine."},
+{n:"Rickroll",s:"rick astley never gonna give you up",l:"Never gonna give you up"},
+{n:"Distracted Boyfriend",s:"distracted boyfriend meme"},
+{n:"Drake Hotline Bling",s:"drake hotline bling no yes"},
+{n:"Hide the Pain Harold",s:"hide the pain harold"},
+{n:"Surprised Pikachu",s:"surprised pikachu"},
+{n:"Kermit et son thé",s:"kermit sipping tea",l:"But that's none of my business"},
+{n:"Michael Scott « No God please no »",s:"michael scott no god please no",l:"No, God! Please, no! Noooo!"},
+{n:"Leonardo DiCaprio qui trinque",s:"leonardo dicaprio cheers gatsby"},
+{n:"Travolta perdu",s:"confused travolta"},
+{n:"Ain't Nobody Got Time for That",s:"aint nobody got time for that",l:"Ain't nobody got time for that!"},
+{n:"Gandalf « You shall not pass »",s:"gandalf you shall not pass",l:"You shall not pass!"},
+{n:"Bernie « Once again asking »",s:"bernie sanders once again asking",l:"I am once again asking for your financial support"},
+{n:"Why Are You Running",s:"why are you running meme",l:"Why are you running?!"},
+{n:"It's Free Real Estate",s:"its free real estate",l:"It's free real estate."},
+{n:"Thanos « Perfectly balanced »",s:"thanos perfectly balanced",l:"Perfectly balanced, as all things should be."},
+{n:"Is This a Pigeon?",s:"is this a pigeon",l:"Is this a pigeon?"},
+{n:"Shut Up and Take My Money",s:"shut up and take my money fry",l:"Shut up and take my money!"},
+{n:"Y'all Got Any More of That",s:"yall got any more of that chappelle",l:"Y'all got any more of that…?"},
+{n:"One Does Not Simply",s:"one does not simply walk into mordor",l:"One does not simply walk into Mordor."},
+{n:"Here's Johnny",s:"heres johnny shining",l:"Here's Johnny!"},
+{n:"Bye Felicia",s:"bye felicia",l:"Bye, Felicia."},
+{n:"Gangnam Style",s:"gangnam style psy",l:"Oppa Gangnam Style!"},
+{n:"Coffin Dance",s:"coffin dance"},
+{n:"Elmo en feu",s:"elmo fire rise"},
+{n:"Blinking White Guy",s:"blinking white guy"},
+{n:"Success Kid",s:"success kid"},
+{n:"Mr Bean qui attend",s:"mr bean waiting"},
+{n:"Homer qui recule dans la haie",s:"homer simpson backing into bushes"},
+{n:"Bob l'éponge « Imagination »",s:"spongebob imagination",l:"Imagination!"},
+{n:"Joey « How you doin' »",s:"joey how you doin",l:"How you doin'?"},
+{n:"Nelson « Ha-ha ! »",s:"nelson muntz haha",l:"Ha-ha!"},
+{n:"Oprah « You get a car »",s:"oprah you get a car",l:"You get a car! You get a car!"},
+{n:"Ross « Pivot ! »",s:"ross pivot friends",l:"Pivot! Pivot! Pivot!"},
+{n:"That's What She Said",s:"michael scott thats what she said",l:"That's what she said!"},
+{n:"This Is Sparta",s:"this is sparta 300",l:"This is Sparta!"},
+{n:"Hasta la vista, baby",s:"hasta la vista baby terminator",l:"Hasta la vista, baby."},
+{n:"Mind Blown",s:"mind blown explosion head"},
+{n:"Mic Drop",s:"obama mic drop"},
+{n:"Jim Carrey « Alrighty then »",s:"ace ventura alrighty then",l:"Alrighty then!"},
+{n:"Doge",s:"doge shiba meme"},
+{n:"Nyan Cat",s:"nyan cat"},
+{n:"Grumpy Cat",s:"grumpy cat"},
+{n:"Keyboard Cat",s:"keyboard cat"},
+{n:"Chill Guy",s:"chill guy meme"},
+{n:"Moo Deng",s:"moo deng hippo"},
+{n:"Pedro le raton",s:"pedro raccoon dance"},
+{n:"Non mais allô quoi",s:"nabilla allo",l:"Non mais allô quoi !"},
+{n:"Kaamelott « C'est pas faux »",s:"kaamelott cest pas faux",l:"C'est pas faux."},
+{n:"Denis Brogniart « Ah ! »",s:"denis brogniart ah",l:"Ah !"}
+];
+const MODES={mix:{n:"Mélange",s:"Le nom du meme ou sa réplique"},quel:{n:"C'est quel meme ?",s:"Reconnais le meme"},dire:{n:"Qu'est-ce qu'il dit ?",s:"Trouve la réplique culte"}};
+const LEN=10,TIME=15;
+const app=document.getElementById("app"),$=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+let key=store.get("giphy-key")||"",mode=store.get("dlm-mode")||"mix",best=+store.get("dlm-best-giphy")||0,S={},timer=null;
+const cache={};
+
+/* ---------- GIPHY ---------- */
+async function gif(m){
+  if(!cache[m.s]){
+    cache[m.s]=(async()=>{
+      const u="https://api.giphy.com/v1/gifs/search?"+new URLSearchParams({api_key:key,q:m.s,limit:"6",rating:"pg-13",lang:"en"});
+      const r=await fetch(u);
+      if(r.status===401||r.status===403)throw new Error("key");
+      if(r.status===429)throw new Error("limit");
+      if(!r.ok)throw new Error("net");
+      const j=await r.json();
+      return (j.data||[]).map(d=>({mp4:d.images?.original?.mp4||d.images?.fixed_height?.mp4||"",gif:d.images?.original?.url||d.images?.fixed_height?.url||"",page:d.url||"https://giphy.com",user:d.user?.display_name||d.username||""})).filter(x=>x.mp4||x.gif);
+    })();
+    cache[m.s].catch(()=>delete cache[m.s]);
+  }
+  const list=await cache[m.s];
+  if(!list.length)return null;
+  return list[Math.random()*Math.min(3,list.length)|0];
+}
+const errMsg=e=>e.message==="key"?"Ta clé GIPHY est refusée. Vérifie-la dans les réglages.":e.message==="limit"?"Limite GIPHY atteinte (une clé de test permet environ 100 recherches par heure). Réessaie plus tard.":"Impossible de joindre GIPHY. Vérifie ta connexion.";
+
+/* ---------- Écrans ---------- */
+function stop(){clearInterval(timer);timer=null}
+function setup(msg){
+  stop();
+  app.innerHTML=`<h1>Brancher GIPHY</h1>
+  <p>Le jeu va chercher les memes en direct sur GIPHY. Il te faut une clé gratuite :</p>
+  <ol><li>Va sur <a href="https://developers.giphy.com/dashboard/" target="_blank" rel="noopener">developers.giphy.com</a> et crée un compte.</li>
+  <li>Clique sur <b>Create an API Key</b>, choisis <b>API</b>, donne un nom (ex. « Devine le meme »).</li>
+  <li>Copie la clé et colle-la ici.</li></ol>
+  <label for="k">Clé API GIPHY</label><input id="k" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(key)}" placeholder="Colle ta clé ici">
+  ${msg?`<p class="err">${esc(msg)}</p>`:""}
+  <div class="row" style="margin-top:14px"><button class="big" id="ok">Enregistrer</button>${key?`<button class="ghost" id="bk">Retour</button>`:""}</div>
+  <p class="status">La clé reste sur ton téléphone.</p>`;
+  $("ok").onclick=()=>{key=$("k").value.trim();store.set("giphy-key",key);for(const k in cache)delete cache[k];key?home():setup("Colle d'abord ta clé.")};
+  const bk=$("bk");if(bk)bk.onclick=home;
+}
+function home(){
+  stop();
+  if(!key)return setup();
+  app.innerHTML=`<h1>Devine<br>le meme</h1>
+  <p>Les vrais memes arrivent en direct depuis GIPHY. Reconnais-les, ou trouve leur réplique culte.</p>
+  <div class="modes">${Object.entries(MODES).map(([k,m])=>`<button class="mode" data-m="${k}" aria-pressed="${mode===k}">${m.n}<small>${m.s}</small></button>`).join("")}</div>
+  <div class="row"><button class="big" id="go">Jouer</button><button class="ghost" id="cfg">Réglages GIPHY</button></div>
+  <p class="status">${MEMES.length} memes dans la liste${best?` · record : ${best} pts`:""}</p>
+  <div class="note">Powered by GIPHY</div>`;
+  app.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{mode=b.dataset.m;store.set("dlm-mode",mode);home()});
+  $("go").onclick=start;$("cfg").onclick=()=>setup();
+}
+function start(){
+  const lines=MEMES.filter(m=>m.l);
+  const pool=shuf(mode==="dire"?lines:MEMES).slice(0,LEN);
+  S={i:0,score:0,streak:0,maxStreak:0,joker:true,skip:true,log:[],
+    qs:pool.map(m=>{
+      const t=mode==="mix"?(m.l&&Math.random()<.5?"dire":"quel"):mode;
+      const others=shuf(MEMES.filter(x=>x!==m&&(t==="quel"||x.l))).slice(0,3);
+      const a=t==="dire"?m.l:m.n;
+      return{m,t,a,o:shuf([a,...others.map(x=>t==="dire"?x.l:x.n)]),g:null};
+    })};
+  ask();
+}
+async function ask(){
+  stop();S.answered=null;S.hidden=[];S.left=TIME;S.loading=true;draw();
+  const c=S.qs[S.i],idx=S.i;
+  try{c.g=await gif(c.m)}catch(e){if(S.i===idx){S.loading=false;return fail(e)}}
+  if(S.i!==idx||S.answered!==null)return;
+  S.loading=false;draw();
+  const n=S.qs[S.i+1];if(n)gif(n.m).then(g=>{n.g=g;if(g?.gif){const im=new Image();im.src=g.gif}}).catch(()=>{});
+  timer=setInterval(()=>{S.left-=.25;
+    const b=app.querySelector(".bar i");if(b)b.style.width=(S.left/TIME*100)+"%";
+    const tl=$("tl");if(tl)tl.textContent=Math.ceil(S.left)+" s";
+    if(S.left<=0)answer(-1)},250);
+}
+function fail(e){
+  stop();
+  app.innerHTML=`<h2>Oups</h2><p class="err">${esc(errMsg(e))}</p><div class="row"><button class="big" id="re">Réessayer</button><button class="ghost" id="cfg">Réglages GIPHY</button><button class="ghost" id="hm">Accueil</button></div>`;
+  $("re").onclick=ask;$("cfg").onclick=()=>setup();$("hm").onclick=home;
+}
+function draw(){
+  const c=S.qs[S.i],done=S.answered!==null,g=c.g;
+  const vis=S.loading?`<div class="spin" aria-label="Chargement"></div>`:!g?`<p style="padding:20px;text-align:center">Aucun GIF trouvé pour ce meme.<br>Indice : ${esc(c.m.s)}</p>`
+    :g.mp4?`<video src="${esc(g.mp4)}" poster="" autoplay loop muted playsinline></video>`:`<img src="${esc(g.gif)}" alt="">`;
+  app.innerHTML=`<div class="top"><span class="pill">${S.i+1}/${S.qs.length}</span><span class="pill">Série ${S.streak}</span><span class="pill">${S.score} pts</span><span class="pill" id="tl">${Math.ceil(S.left)} s</span></div>
+  <div class="bar"><i style="width:${S.left/TIME*100}%"></i></div>
+  <div class="stage"><span class="tag">GIF</span>${vis}</div>
+  <p class="by">${g?`<a href="${esc(g.page)}" target="_blank" rel="noopener">Powered by GIPHY</a>${g.user?` · ${esc(g.user)}`:""}`:"Powered by GIPHY"}</p>
+  <div class="q">${c.t==="dire"?"Quelle est sa réplique culte ?":"C'est quel meme ?"}</div>
+  <div class="opts">${c.o.map((o,k)=>{let cl="opt";if(done){if(o===c.a)cl+=" ok";else if(k===S.answered)cl+=" bad"}else if(S.hidden.includes(k))cl+=" gone";
+    return`<button class="${cl}" data-k="${k}" ${done||S.loading?"disabled":""}><b>${"ABCD"[k]}</b>${esc(o)}</button>`}).join("")}</div>
+  ${done?`<div class="fact"><strong>${S.answered===-2?"Passé":S.answered===-1?"Temps écoulé !":c.o[S.answered]===c.a?"Bien vu !":"Raté !"}</strong>${esc(c.m.n)}${c.m.l&&c.t!=="dire"?` · « ${esc(c.m.l)} »`:""}</div>
+   <button class="big" id="next">${S.i+1<S.qs.length?"Suivant":"Voir mon score"}</button>`
+  :`<div class="tools"><button id="j50" ${S.joker&&!S.loading?"":"disabled"}>50/50</button><button id="sk" ${S.skip?"":"disabled"}>Passer</button><button id="quit">Quitter</button></div>`}`;
+  if(done){$("next").onclick=()=>{S.i++;S.i<S.qs.length?ask():end()};return}
+  app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>answer(+b.dataset.k));
+  $("j50").onclick=()=>{S.joker=false;S.hidden=shuf(c.o.map((o,k)=>k).filter(k=>c.o[k]!==c.a)).slice(0,2);
+    S.hidden.forEach(k=>app.querySelector(`.opt[data-k="${k}"]`).classList.add("gone"));$("j50").disabled=true};
+  $("sk").onclick=()=>{S.skip=false;answer(-2)};
+  $("quit").onclick=home;
+}
+function answer(k){
+  if(S.answered!==null)return;stop();
+  const c=S.qs[S.i],ok=k>=0&&c.o[k]===c.a;let pts=0;
+  if(ok){S.streak++;S.maxStreak=Math.max(S.maxStreak,S.streak);pts=100+Math.round(S.left/TIME*100)+(S.streak>=3?50:0);S.score+=pts;
+    const p=document.createElement("div");p.className="pop";p.textContent="+"+pts;document.body.append(p);setTimeout(()=>p.remove(),900)}
+  else if(k!==-2)S.streak=0;
+  S.answered=k;S.loading=false;S.log.push({a:c.m.n,ok,pts,skip:k===-2});
+  try{navigator.vibrate?.(ok?30:[60,40,60])}catch(e){}
+  const v=app.querySelector(".stage video"),keep=v&&v.parentNode;
+  if(keep){v.remove()}draw();
+  if(keep){const st=app.querySelector(".stage"),nv=st.querySelector("video");nv.replaceWith(v);v.play().catch(()=>{})}
+}
+function end(){
+  stop();const good=S.log.filter(l=>l.ok).length,n=S.log.length,r=good/n;
+  const rank=r>=.9?"Légende d'internet":r>=.7?"Roi du scroll":r>=.5?"Connaisseur":r>=.3?"Touriste du web":"Boomer certifié";
+  const rec=S.score>best;if(rec){best=S.score;store.set("dlm-best-giphy",best)}
+  const share=`Devine le meme : ${S.score} pts (${good}/${n}) ${S.log.map(l=>l.ok?"🟩":l.skip?"⬜":"🟥").join("")} « ${rank} »`;
+  app.innerHTML=`<h1>Score final</h1><div class="score">${S.score}</div>
+  <div class="rank">${rank}${rec?" · nouveau record !":""}</div>
+  <p style="text-align:center">${good}/${n} bonnes réponses · meilleure série : ${S.maxStreak}</p>
+  <ul class="recap">${S.log.map(l=>`<li><span>${l.ok?"✅":l.skip?"⏭️":"❌"} ${esc(l.a)}</span><span>${l.pts?"+"+l.pts:"0"}</span></li>`).join("")}</ul>
+  <div class="row"><button class="big" id="again">Rejouer</button><button class="ghost" id="sh">Partager mon score</button><button class="ghost" id="hm">Accueil</button></div>`;
+  $("again").onclick=start;$("hm").onclick=home;
+  $("sh").onclick=async e=>{try{if(navigator.share)await navigator.share({text:share});else{await navigator.clipboard.writeText(share);e.target.textContent="Copié !"}}catch(x){}};
+}
+home();
+}
+</script>
+</body>
+</html>
