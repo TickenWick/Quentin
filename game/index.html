@@ -92,6 +92,35 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #revive p b{color:#ffd166}
 .ring{--p:1;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#ffd166 calc(var(--p)*360deg),#ffffff1a 0)}
 .ring b{display:grid;place-items:center;width:78px;height:78px;border-radius:50%;background:#140b28;font-size:40px}
+.panel{background:#0b0618cc}
+.panel .card{width:min(420px,92vw);max-height:76vh;display:flex;flex-direction:column;gap:10px;text-align:start}
+.panel h2{margin:0;font-size:28px;line-height:1.1;text-align:center}
+.list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.item{text-align:start;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#ffffff0d;border:1px solid #ffffff14}
+.item .tx{flex:1;display:flex;flex-direction:column;gap:2px}
+.item .tx b{font-size:16px}
+.item .tx small{font-size:14px;color:#ffe9dcbb}
+.item .bar{height:6px;border-radius:3px;background:#ffffff1a;overflow:hidden;margin-top:4px}
+.item .bar i{display:block;height:100%;background:var(--mint)}
+.item .rw{color:#ffd166;font-weight:700;white-space:nowrap}
+.item.done{border-color:#5cf2c866;background:#5cf2c814}
+.item.done .rw{color:var(--mint)}
+.item.lock{opacity:.55}
+.item button{font-size:15px;padding:8px 14px;min-height:44px;box-shadow:none;white-space:nowrap}
+.item button:disabled{background:#ffffff1a;color:#ffe9dc88}
+.dots{display:inline-flex;gap:4px;margin-left:6px;vertical-align:middle}
+.dots i{width:8px;height:8px;border-radius:50%;background:#ffffff26}.dots i.on{background:#ffd166}
+.tabs{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;padding-bottom:2px}
+.tabs button{flex:none;font-size:14px;padding:6px 12px;min-height:40px;box-shadow:none;background:#ffffff12;color:var(--ink);border:1px solid #ffffff22}
+.tabs button.on{background:var(--mint);color:#1b1035;border-color:var(--mint)}
+.skins.rows{grid-template-columns:minmax(0,1fr)}
+.scene{width:100%;height:64px;border-radius:10px;position:relative;overflow:hidden}
+.scene::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:var(--gr)}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 150px);transform:translate(-50%,-20px);opacity:0;max-width:90vw;background:#140b28f0;border:1px solid #ffd16688;color:#ffd166;font-weight:700;font-size:15px;padding:10px 16px;border-radius:14px;box-shadow:0 10px 30px #0008;pointer-events:none;transition:.3s;text-align:center;z-index:5}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#menu .btns .ghost{font-size:16px;padding:10px 18px;min-height:46px}
+#menu{gap:10px}
+@media (max-height:780px){#menu>p{display:none}}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
 </style>
 </head>
@@ -111,6 +140,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   </div>
   <button id="play">Décoller</button>
   <div class="btns"><button class="ghost shopBtn" id="shopOpen">Boutique · <span id="coinMenu">0</span> orbes</button><button class="ghost lbBtn" id="lbOpen" hidden>Classement</button></div>
+  <div class="btns"><button class="ghost" id="dailyOpen">Défis du jour <span id="dailyCount"></span></button><button class="ghost" id="achOpen">Succès <span id="achCount"></span></button></div>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
   <div class="tips" style="background:none;padding:0"><button class="ghost" id="sound">Son : activé</button><button class="ghost" id="music">Musique : activée</button><button class="ghost" id="vib">Vibrations : activées</button></div>
 
@@ -165,11 +195,32 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <div class="card">
     <h2>Boutique</h2>
     <div class="wallet"><i></i><b id="coinShop">0</b> orbes</div>
+    <div class="tabs" id="tabs"></div>
     <div class="skins" id="skins"></div>
-    <div class="lbMsg">Ramasse des orbes jaunes en jouant pour débloquer des drones.</div>
+    <div class="lbMsg" id="shopHint"></div>
   </div>
   <button id="shopClose">Fermer</button>
 </div>
+
+<div class="ui hide panel" id="dailyP">
+  <div class="card">
+    <h2>Défis du jour</h2>
+    <div class="lbMsg">Nouveaux défis chaque jour à minuit.</div>
+    <div class="list" id="dailyList"></div>
+  </div>
+  <button class="closeP">Fermer</button>
+</div>
+
+<div class="ui hide panel" id="achP">
+  <div class="card">
+    <h2>Succès</h2>
+    <div class="lbMsg" id="achSum"></div>
+    <div class="list" id="achList"></div>
+  </div>
+  <button class="closeP">Fermer</button>
+</div>
+
+<div id="toast" role="status"></div>
 
 <div class="ui hide" id="paused">
   <h1>Pause</h1>
@@ -212,6 +263,116 @@ const SKINS = [
 let coins = store.get('coins', store.get('orbsTotal', 0));
 let owned = store.get('owned', ['classic']);
 let skin = SKINS.find(k => k.id === store.get('skin', 'classic')) || SKINS[0];
+
+// ---------- upgrades (shop): each power-up lasts longer, 3 levels ----------
+const UPG = [
+  { id: 'magnet', name: 'Aimant',     base: 6,   step: 2,   unit: ' s', col: '#ff5c8a' },
+  { id: 'slow',   name: 'Ralenti',    base: 4.5, step: 1.5, unit: ' s', col: '#c77dff' },
+  { id: 'mini',   name: 'Mini-drone', base: 6,   step: 2,   unit: ' s', col: '#7cf29a' },
+  { id: 'double', name: 'Orbes x2',   base: 10,  step: 3,   unit: ' s', col: '#ffd166' },
+  { id: 'turbo',  name: 'Turbo',      base: 3,   step: 1,   unit: ' poteaux', col: '#ff9f1c' }
+];
+const UPG_COST = [20, 45, 80];
+const U = Object.fromEntries(UPG.map(u => [u.id, u]));
+let upg = store.get('upg', {});
+const upLvl = id => upg[id] || 0;
+const upVal = id => U[id].base + U[id].step * upLvl(id);
+
+// ---------- scenery (shop) ----------
+// sky gradient (4 stops), planet (2) + ring, far/near buildings [wall, windows],
+// antenna light, haze, ground [base, edge line, stripes, dashes]
+const THEMES = [
+  { id: 'dusk',  name: 'Crépuscule',      price: 0,   sky: ['#1b1035', '#4a1f5c', '#c24d63', '#ff9a62'], stars: 1, planet: ['#ffd1a8', '#e0607a'], ring: '#ffe3c9', far: ['#3a2160', '#ff9e7a'], near: ['#24123f', '#ffd9a0'], beacon: '#ff6f59', haze: '#ff9a62', ground: ['#140b28', '#5cf2c8', '#2d1a52', '#ff6f59'] },
+  { id: 'day',   name: 'Ville de jour',   price: 60,  sky: ['#3d8fd6', '#79c3f0', '#c9ecff', '#fff1d6'], stars: 0, planet: ['#fffbe8', '#ffd76a'], ring: '', far: ['#8fb0d6', '#e6f4ff'], near: ['#5d7fae', '#fff4c8'], beacon: '#ff6f59', haze: '#ffffff', ground: ['#26324d', '#ffd166', '#3a4a6e', '#ffffff'] },
+  { id: 'mars',  name: 'Désert de Mars',  price: 90,  sky: ['#1e0906', '#5e2010', '#b84a26', '#f0a060'], stars: 1, planet: ['#efe6dc', '#8a7a70'], ring: '', far: ['#7a2e18', '#ffb070'], near: ['#47180c', '#ffd0a0'], beacon: '#5cf2c8', haze: '#f0a060', ground: ['#330f07', '#ff8a3d', '#58200f', '#ffd166'] },
+  { id: 'ocean', name: 'Océan futuriste', price: 120, sky: ['#03142b', '#06325a', '#0b6b8a', '#3fd0c9'], stars: 1, planet: ['#d6fff6', '#3fb8c9'], ring: '#c8fff4', far: ['#0a3d5c', '#7fffe0'], near: ['#06263f', '#bff6ff'], beacon: '#ff4fd8', haze: '#3fd0c9', ground: ['#021a2e', '#3fd0c9', '#0a4a6a', '#bff6ff'], water: 1 }
+];
+let ownedThemes = store.get('ownedThemes', ['dusk']);
+let theme = THEMES.find(k => k.id === store.get('theme', 'dusk')) || THEMES[0];
+
+// ---------- music tracks (shop) ----------
+const MUSICS = [
+  { id: 'synth', name: 'Synthwave',      price: 0,  bpm: 104, chords: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], pad: 'sawtooth', padVol: .022, lead: 'triangle', leadVol: .045, bass: 'sawtooth', bassVol: .08 },
+  { id: 'chill', name: 'Chill orbital',  price: 40, bpm: 84,  chords: [[53, 57, 60, 64], [50, 53, 57, 60], [55, 59, 62, 65], [48, 52, 55, 59]], pad: 'triangle', padVol: .03, lead: 'sine', leadVol: .05, bass: 'sine', bassVol: .12 },
+  { id: 'hyper', name: 'Hyperdrive',     price: 60, bpm: 128, chords: [[50, 53, 57], [46, 50, 53], [48, 52, 55], [45, 49, 52]], pad: 'sawtooth', padVol: .02, lead: 'square', leadVol: .025, bass: 'square', bassVol: .05 },
+  { id: 'retro', name: 'Rétro 8-bit',    price: 80, bpm: 116, chords: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], pad: 'square', padVol: .008, lead: 'square', leadVol: .03, bass: 'triangle', bassVol: .12 }
+];
+let ownedMusic = store.get('ownedMusic', ['synth']);
+let track = MUSICS.find(k => k.id === store.get('track', 'synth')) || MUSICS[0];
+let startShields = store.get('startShields', 0);
+
+// ---------- toast (top of screen) ----------
+let toastQ = [], toastBusy = false;
+function toast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
+function nextToast() {
+  const m = toastQ.shift(); if (!m) { toastBusy = false; return; }
+  toastBusy = true; $('toast').textContent = m; $('toast').classList.add('show');
+  setTimeout(() => { $('toast').classList.remove('show'); setTimeout(nextToast, 300); }, 2400);
+}
+function earn(n) { coins += n; store.set('coins', coins); }
+
+// ---------- stats & achievements ----------
+let stats = Object.assign({ games: 0, orbs: 0, perfects: 0, powerups: 0, revives: 0, best: 0, bestCombo: 0, maxLevel: 1 }, store.get('stats', {}));
+stats.best = Math.max(stats.best, best);
+const ACH = [
+  { id: 'first', name: 'Premier envol',   desc: 'Termine une partie',          test: s => s.games >= 1,      r: 5 },
+  { id: 's10',   name: 'Pilote',          desc: 'Fais 10 points',              test: s => s.best >= 10,      r: 10 },
+  { id: 's25',   name: 'Pilote confirmé', desc: 'Fais 25 points',              test: s => s.best >= 25,      r: 15 },
+  { id: 's60',   name: 'As du pilotage',  desc: 'Fais 60 points',              test: s => s.best >= 60,      r: 30 },
+  { id: 's100',  name: 'Légende du ciel', desc: 'Fais 100 points',             test: s => s.best >= 100,     r: 60 },
+  { id: 'lvl5',  name: 'Haute altitude',  desc: 'Atteins le niveau 5',         test: s => s.maxLevel >= 5,   r: 25 },
+  { id: 'c5',    name: 'Précision',       desc: '5 Parfait d\'affilée',        test: s => s.bestCombo >= 5,  r: 15 },
+  { id: 'c10',   name: 'Chirurgien',      desc: '10 Parfait d\'affilée',       test: s => s.bestCombo >= 10, r: 40 },
+  { id: 'o100',  name: 'Collectionneur',  desc: 'Ramasse 100 orbes au total',  test: s => s.orbs >= 100,     r: 15 },
+  { id: 'o500',  name: 'Trésorier',       desc: 'Ramasse 500 orbes au total',  test: s => s.orbs >= 500,     r: 50 },
+  { id: 'p25',   name: 'Accro aux bonus', desc: 'Attrape 25 bonus',            test: s => s.powerups >= 25,  r: 15 },
+  { id: 'g50',   name: 'Habitué',         desc: 'Joue 50 parties',             test: s => s.games >= 50,     r: 30 },
+  { id: 'rev',   name: 'Phénix',          desc: 'Utilise une seconde chance',  test: s => s.revives >= 1,    r: 5 },
+  { id: 'skin4', name: 'Garde-robe',      desc: 'Possède 4 drones',            test: () => owned.length >= 4, r: 20 }
+];
+let achDone = store.get('ach', []);
+function checkAch() {
+  for (const a of ACH) if (!achDone.includes(a.id) && a.test(stats)) {
+    achDone.push(a.id); store.set('ach', achDone); earn(a.r);
+    toast('Succès débloqué : ' + a.name + '  +' + a.r + ' orbes'); sfx.power();
+  }
+}
+
+// ---------- daily challenges: 3 per day, same for everyone on a given date ----------
+const DAILY_POOL = [
+  { k: 'score',    max: 1, n: [15, 30, 45], t: n => 'Fais ' + n + ' points en une partie' },
+  { k: 'orbs',     max: 0, n: [10, 20, 35], t: n => 'Ramasse ' + n + ' orbes' },
+  { k: 'combo',    max: 1, n: [3, 5, 7],    t: n => 'Enchaîne ' + n + ' Parfait d\'affilée' },
+  { k: 'power',    max: 0, n: [3, 6, 10],   t: n => 'Attrape ' + n + ' bonus' },
+  { k: 'games',    max: 0, n: [3, 5, 8],    t: n => 'Joue ' + n + ' parties' },
+  { k: 'level',    max: 1, n: [2, 3, 4],    t: n => 'Atteins le niveau ' + n },
+  { k: 'perfects', max: 0, n: [8, 15, 25],  t: n => 'Fais ' + n + ' Parfait au total' }
+];
+const DAILY_REWARD = [15, 25, 40];
+function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function loadDaily() {
+  let dl = store.get('daily', null);
+  if (dl && dl.day === todayKey()) return dl;
+  let h = 0; for (const c of todayKey()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const rand = () => (h = (h * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const pool = DAILY_POOL.slice(), list = [];
+  for (let i = 0; i < 3; i++) {
+    const c = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    list.push({ k: c.k, max: c.max, n: c.n[i], text: c.t(c.n[i]), r: DAILY_REWARD[i], prog: 0, done: false });
+  }
+  dl = { day: todayKey(), list }; store.set('daily', dl); return dl;
+}
+let daily = loadDaily();
+function dailyHit(k, v) {
+  if (daily.day !== todayKey()) daily = loadDaily();
+  let changed = false;
+  for (const c of daily.list) if (c.k === k && !c.done) {
+    c.prog = c.max ? Math.max(c.prog, v) : c.prog + v; changed = true;
+    if (c.prog >= c.n) { c.done = true; earn(c.r); toast('Défi réussi : ' + c.text + '  +' + c.r + ' orbes'); sfx.power(); }
+  }
+  if (changed) store.set('daily', daily);
+}
+function stat(k, v, isMax) { stats[k] = isMax ? Math.max(stats[k], v) : stats[k] + v; store.set('stats', stats); checkAch(); }
 
 // ---------- audio (synth, no files) ----------
 // iOS: like most games, the sound follows the silent switch (no "Now Playing" card).
@@ -295,8 +456,7 @@ const sfx = {
 // 104 BPM space synthwave in A minor, chords Am - F - C - G, one bar each.
 // Layers follow the game: menu = pad + soft arpeggio; flight = + bass and kick,
 // hi-hats from 5 points, snare from 15; game over = pad alone; slow-motion = muffled.
-const BPM = 104, STEP = 60 / BPM / 4;                     // one 16th note, in seconds
-const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];  // MIDI notes
+let STEP = 60 / track.bpm / 4;                             // one 16th note, in seconds (per track)
 const ARP = [0, 1, 2, 3, 2, 1];                           // 6-note pattern over 16 steps: it drifts
 const mtof = m => 440 * 2 ** ((m - 69) / 12);
 let mBus = null, mFilter = null, mStep = 0, mNext = 0, mCut = 0;
@@ -329,19 +489,19 @@ function mNoise(a, t, dur, vol, type, freq, space) {
   n.start(t, Math.random() * .5); n.stop(t + dur + .02);
 }
 function playStep(a, s, t) {
-  const i = s % 16, chord = CHORDS[Math.floor(s / 16) % 4];
+  const i = s % 16, chord = track.chords[Math.floor(s / 16) % 4], T = track;
   const flying = state === 'play', over = state === 'over' || state === 'revive';
   if (i === 0) for (const m of [...chord, chord[0] + 12]) {                        // pad
-    mVoice(a, t, mtof(m), STEP * 16 + .3, 'sawtooth', .022, { detune: -8, lp: 1100, attack: .5 });
-    mVoice(a, t, mtof(m), STEP * 16 + .3, 'sawtooth', .022, { detune: 8, lp: 1100, attack: .5 });
+    mVoice(a, t, mtof(m), STEP * 16 + .3, T.pad, T.padVol, { detune: -8, lp: 1100, attack: .5 });
+    mVoice(a, t, mtof(m), STEP * 16 + .3, T.pad, T.padVol, { detune: 8, lp: 1100, attack: .5 });
   }
   if (over) return;
   if (flying || i % 2 === 0) {                                                    // arpeggio
     const k = ARP[s % ARP.length], m = (k === 3 ? chord[0] + 12 : chord[k]) + 12;
-    mVoice(a, t, mtof(m), STEP * 1.6, 'triangle', flying ? .045 : .035, { space: true });
+    mVoice(a, t, mtof(m), STEP * 1.6, T.lead, flying ? T.leadVol : T.leadVol * .75, { space: true });
   }
   if (!flying) return;
-  if (i % 2 === 0) mVoice(a, t, mtof(chord[0] - 24 + (i % 8 === 6 ? 12 : 0)), STEP * 1.8, 'sawtooth', .08, { lp: 420 });  // bass
+  if (i % 2 === 0) mVoice(a, t, mtof(chord[0] - 24 + (i % 8 === 6 ? 12 : 0)), STEP * 1.8, T.bass, T.bassVol, { lp: 420 });  // bass
   if (i % 8 === 0) mVoice(a, t, 150, .28, 'sine', .32, { drop: 42 });             // kick
   if (score >= 5 && i % 4 === 2) mNoise(a, t, .05, .06, 'highpass', 7000);        // hi-hat
   if (score >= 15 && (i === 4 || i === 12)) mNoise(a, t, .18, .1, 'bandpass', 1800, true);  // snare
@@ -395,8 +555,8 @@ let layers = [];
 function rnd(a, b) { return a + Math.random() * (b - a); }
 function buildCity() {
   const specs = [
-    { speed: .12, base: H - GROUND - 40, hMin: 120, hMax: 300, col: '#3a2160', win: '#ff9e7a', wp: .05 },
-    { speed: .3, base: H - GROUND, hMin: 90, hMax: 240, col: '#24123f', win: '#ffd9a0', wp: .1 }
+    { speed: .12, base: H - GROUND - 40, hMin: 120, hMax: 300, col: theme.far[0], win: theme.far[1], wp: .05 },
+    { speed: .3, base: H - GROUND, hMin: 90, hMax: 240, col: theme.near[0], win: theme.near[1], wp: .1 }
   ];
   layers = specs.map(s => {
     const lw = Math.ceil(W * 1.5), c = document.createElement('canvas');
@@ -407,7 +567,7 @@ function buildCity() {
       const bw = rnd(40, 90), bh = rnd(s.hMin, s.hMax);
       const bx = x, by = s.base - bh;
       g.fillStyle = s.col; g.fillRect(bx, by, bw, bh + 60);
-      if (Math.random() < .35) { g.fillRect(bx + bw / 2 - 2, by - 26, 4, 26); g.fillStyle = '#ff6f59'; g.fillRect(bx + bw / 2 - 3, by - 30, 6, 4); g.fillStyle = s.col; }
+      if (Math.random() < .35) { g.fillRect(bx + bw / 2 - 2, by - 26, 4, 26); g.fillStyle = theme.beacon; g.fillRect(bx + bw / 2 - 3, by - 30, 6, 4); g.fillStyle = s.col; }
       if (Math.random() < .3) { g.beginPath(); g.moveTo(bx, by); g.lineTo(bx + bw / 2, by - 22); g.lineTo(bx + bw, by); g.fill(); }
       g.fillStyle = s.win;
       for (let wy = by + 10; wy < s.base - 8; wy += 12)
@@ -424,13 +584,17 @@ const cars = Array.from({ length: 6 }, () => ({ x: Math.random(), y: rnd(.2, .55
 // ---------- game state ----------
 let state = 'menu', t = 0, worldX = 0, shake = 0, flash = 0;
 let level = 1, lastCy = 0;
+let magnetT = 0, miniT = 0, doubleT = 0, turboLeft = 0;
+// day/night cycle during a game: nightK goes from -1 (bright day) to 1 (deep night),
+// 0 = the scenery as designed. A new target is picked at random intervals.
+let nightK = 0, nightTarget = 0, nightNext = 20;
 let revived = false, banked = 0, reviveT = 0;
 let drone, pylons, items, parts, floaters, score, orbs, combo, bestCombo, slowT, shieldOn, invuln, nextGap, speed;
 
 function reset() {
   drone = { x: 0, y: H * .42, vy: 0, rot: 0, thrust: 0, r: 17 };
   pylons = []; items = []; parts = []; floaters = [];
-  revived = false; banked = 0; reviveT = 0;
+  revived = false; banked = 0; reviveT = 0; nightTarget = 0; nightNext = rnd(15, 30); magnetT = 0; miniT = 0; doubleT = 0; turboLeft = 0;
   score = 0; orbs = 0; combo = 0; bestCombo = 0; slowT = 0; shieldOn = false; invuln = 0;
   speed = 200; nextGap = 0; level = 1; lastCy = 0;
 }
@@ -462,10 +626,11 @@ function spawnPylon(x) {
     amp: moving ? lerp(25, 75, k) * rnd(.8, 1.1) : 0, sp: lerp(1.2, 2.5, k), hit: false };
   pylons.push(p);
   // collectible in the gap
-  const r = Math.random();
-  if (r < .1 && !shieldOn) items.push({ x: x + p.w / 2, y: cy, type: 'shield', p });
-  else if (r < .18) items.push({ x: x + p.w / 2, y: cy, type: 'slow', p });
-  else if (r < .7) items.push({ x: x + p.w + 120, y: rnd(150, H - GROUND - 150), type: 'orb' });
+  const r = Math.random(), pool = [['shield', .06], ['slow', .05], ['magnet', .06], ['mini', .04], ['double', .04], ['turbo', score >= 10 ? .03 : 0]];
+  let acc = 0, type = null;
+  for (const [ty, pr] of pool) { acc += pr; if (r < acc) { type = ty; break; } }
+  if (type && !(type === 'shield' && shieldOn) && turboLeft <= 0) items.push({ x: x + p.w / 2, y: cy, type, p });
+  else if (Math.random() < .6) items.push({ x: x + p.w + 120, y: rnd(150, H - GROUND - 150), type: 'orb' });
 }
 
 function burst(x, y, col, n, sp = 260, life = .6) {
@@ -487,7 +652,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 18;
+const VERSION = 20;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -511,13 +676,14 @@ function start() {
   $('menu').classList.add('hide'); $('over').classList.add('hide'); $('paused').classList.add('hide');
   $('pause').style.display = 'block';
   nextGap = W + 60;
+  if (startShields > 0) { startShields--; store.set('startShields', startShields); shieldOn = true; floater('Bouclier de départ', drone.x + 30, drone.y - 50, '#58a6ff'); }
   flap();
 }
 // Second chance: once per game, for REVIVE_COST orbs, within 5 seconds.
 const REVIVE_COST = 15;
 function bankOrbs() {                     // move this game's orbs into the wallet (once each)
   const add = orbs - banked; if (add <= 0) return;
-  banked = orbs; coins += add; store.set('coins', coins);
+  banked = orbs; earn(add);
   store.set('orbsTotal', store.get('orbsTotal', 0) + add);
 }
 function gameOver() {
@@ -536,7 +702,7 @@ function gameOver() {
 }
 function revive() {
   if (state !== 'revive' || coins < REVIVE_COST) return;
-  coins -= REVIVE_COST; store.set('coins', coins); revived = true;
+  coins -= REVIVE_COST; store.set('coins', coins); revived = true; stat('revives', 1);
   $('revive').classList.add('hide'); $('pause').style.display = 'block';
   // clear the pylons around the drone and give it a safe restart
   pylons = pylons.filter(p => p.x > drone.x + 280 || p.x + p.w < drone.x - 60);
@@ -552,6 +718,7 @@ function finishGame(delay) {
   state = 'over'; $('revive').classList.add('hide');
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
+  stat('games', 1); stat('best', best, true); dailyHit('games', 1); menuCounts();
   setTimeout(() => {
     $('final').textContent = score;
     $('best').textContent = best;
@@ -568,7 +735,7 @@ function togglePause(force) {
   else if (state === 'paused' && force !== true) { state = 'play'; $('paused').classList.add('hide'); last = performance.now(); }
 }
 
-document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList, .skins')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList, .skins, .list')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 const tap = $('tap');
 tap.addEventListener('pointerdown', () => { audio(); if (state === 'play') flap(); });
@@ -593,7 +760,7 @@ function quit() {
   if (applyUpdate()) return;
   reset(); state = 'menu'; flash = 0; shake = 0;
   $('over').classList.add('hide'); $('paused').classList.add('hide'); $('pause').style.display = 'none';
-  showBest(); coinLabels(); $('menu').classList.remove('hide');
+  showBest(); coinLabels(); menuCounts(); $('menu').classList.remove('hide');
 }
 $('quit').addEventListener('click', quit);
 $('reviveYes').addEventListener('click', revive);
@@ -683,27 +850,81 @@ if (lbOn) {
 // ---------- shop ----------
 function coinLabels() { $('coinMenu').textContent = coins; $('coinShop').textContent = coins; }
 const previews = [];
+let shopTab = 'drones';
+const TABS = [['drones', 'Drones'], ['upg', 'Améliorations'], ['items', 'Objets'], ['themes', 'Décors'], ['music', 'Musiques']];
+const HINTS = {
+  drones: 'Ramasse des orbes jaunes en jouant pour débloquer des drones.',
+  upg: 'Chaque amélioration fait durer le bonus plus longtemps.',
+  items: 'Les objets sont utilisés automatiquement au début de la partie.',
+  themes: 'Le décor change le ciel, la ville et le sol.',
+  music: 'Choisis une musique : elle se lance tout de suite.'
+};
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function pay(price) {
+  if (coins < price) { sfx.shield(); return false; }
+  coins -= price; store.set('coins', coins); sfx.power(); buzz(20, 'perfect'); return true;
+}
+// a card for something you buy once, then pick (drones, scenery, music)
+function pickCard(k, ownedList, current, onPick, fill) {
+  const has = ownedList.includes(k.id), on = current.id === k.id;
+  const b = el('button', 'skin' + (on ? ' on' : has ? '' : coins >= k.price ? ' buy' : ' locked'));
+  fill(b);
+  b.append(el('b', '', k.name), el('small', '', on ? 'Choisi' : has ? 'Choisir' : coins >= k.price ? 'Acheter · ' + k.price : k.price + ' orbes'));
+  b.addEventListener('click', () => {
+    if (!has) { if (!pay(k.price)) return; ownedList.push(k.id); }
+    else sfx.orb();
+    onPick(k); renderShop();
+  });
+  return b;
+}
 function renderShop() {
   coinLabels();
   previews.length = 0;
-  $('skins').replaceChildren(...SKINS.map(k => {
-    const b = document.createElement('button'), c = document.createElement('canvas'), n = document.createElement('b'), st = document.createElement('small');
-    const has = owned.includes(k.id), on = skin.id === k.id;
-    b.className = 'skin' + (on ? ' on' : has ? '' : coins >= k.price ? ' buy' : ' locked');
-    c.width = 192; c.height = 144; previews.push([c, k]);
-    n.textContent = k.name;
-    st.textContent = on ? 'Équipé' : has ? 'Choisir' : coins >= k.price ? 'Acheter · ' + k.price : k.price + ' orbes';
-    b.append(c, n, st);
-    b.addEventListener('click', () => {
-      if (!owned.includes(k.id)) {
-        if (coins < k.price) { sfx.shield(); return; }
-        coins -= k.price; owned.push(k.id); store.set('coins', coins); store.set('owned', owned);
-        sfx.power(); buzz(20, 'perfect');
-      } else sfx.orb();
-      skin = k; store.set('skin', k.id); renderShop();
-    });
+  $('tabs').replaceChildren(...TABS.map(([id, name]) => {
+    const b = el('button', shopTab === id ? 'on' : '', name);
+    b.addEventListener('click', () => { shopTab = id; renderShop(); });
     return b;
   }));
+  $('shopHint').textContent = HINTS[shopTab];
+  const box = $('skins'); box.className = 'skins' + (shopTab === 'upg' || shopTab === 'items' ? ' rows' : '');
+  let cards = [];
+  if (shopTab === 'drones') cards = SKINS.map(k => pickCard(k, owned, skin, k => { skin = k; store.set('skin', k.id); store.set('owned', owned); checkAch(); }, b => {
+    const c = el('canvas'); c.width = 192; c.height = 144; previews.push([c, k]); b.append(c);
+  }));
+  if (shopTab === 'themes') cards = THEMES.map(k => pickCard(k, ownedThemes, theme, k => { theme = k; store.set('theme', k.id); store.set('ownedThemes', ownedThemes); buildCity(); }, b => {
+    const sc = el('div', 'scene');
+    sc.style.background = 'linear-gradient(' + k.sky.join(',') + ')'; sc.style.setProperty('--gr', 'linear-gradient(' + k.ground[1] + ' 0 2px,' + k.ground[0] + ' 2px)');
+    b.append(sc);
+  }));
+  if (shopTab === 'music') cards = MUSICS.map(k => pickCard(k, ownedMusic, track, k => { track = k; STEP = 60 / k.bpm / 4; store.set('track', k.id); store.set('ownedMusic', ownedMusic); }, b => {
+    b.append(el('div', 'scene', '')); b.lastChild.style.cssText = 'height:40px;display:grid;place-items:center;font-size:14px;color:#ffe9dcbb'; b.lastChild.textContent = k.bpm + ' BPM';
+  }));
+  if (shopTab === 'upg') cards = UPG.map(u => {
+    const lv = upLvl(u.id), max = lv >= UPG_COST.length, price = UPG_COST[lv];
+    const row = el('div', 'item'), tx = el('div', 'tx'), name = el('b', '', u.name), dots = el('span', 'dots');
+    for (let i = 0; i < UPG_COST.length; i++) dots.append(el('i', i < lv ? 'on' : ''));
+    name.append(dots);
+    const fmt = v => (Math.round(v * 10) / 10 + '').replace('.', ',') + u.unit;
+    tx.append(name, el('small', '', max ? 'Maximum : ' + fmt(upVal(u.id)) : fmt(upVal(u.id)) + ' → ' + fmt(upVal(u.id) + u.step)));
+    const btn = el('button', '', max ? 'Max' : 'Améliorer · ' + price);
+    btn.disabled = max || coins < price;
+    btn.addEventListener('click', () => { if (max || !pay(price)) return; upg[u.id] = lv + 1; store.set('upg', upg); renderShop(); });
+    row.append(tx, btn); return row;
+  });
+  if (shopTab === 'items') {
+    const row = el('div', 'item'), tx = el('div', 'tx');
+    tx.append(el('b', '', 'Bouclier de départ'), el('small', '', 'Tu commences la partie avec un bouclier. En stock : ' + startShields));
+    const btn = el('button', '', 'Acheter · 10'); btn.disabled = coins < 10;
+    btn.addEventListener('click', () => { if (!pay(10)) return; startShields++; store.set('startShields', startShields); renderShop(); });
+    row.append(tx, btn);
+    const row2 = el('div', 'item'), tx2 = el('div', 'tx');
+    tx2.append(el('b', '', 'Pack de 5 boucliers'), el('small', '', '5 boucliers de départ, moins cher.'));
+    const btn2 = el('button', '', 'Acheter · 40'); btn2.disabled = coins < 40;
+    btn2.addEventListener('click', () => { if (!pay(40)) return; startShields += 5; store.set('startShields', startShields); renderShop(); });
+    row2.append(tx2, btn2);
+    cards = [row, row2];
+  }
+  box.replaceChildren(...cards);
 }
 function drawPreviews() {
   if ($('shop').classList.contains('hide')) return;
@@ -714,12 +935,50 @@ function drawPreviews() {
     drawDrone(g, k, { time: t + k.price, flame: true, thrust: .3 + Math.sin(t * 9) * .2 });
   }
 }
+function renderDaily() {
+  if (daily.day !== todayKey()) daily = loadDaily();
+  $('dailyList').replaceChildren(...daily.list.map(c => {
+    const row = el('div', 'item' + (c.done ? ' done' : '')), tx = el('div', 'tx'), bar = el('div', 'bar'), fill = el('i');
+    fill.style.width = Math.min(100, c.prog / c.n * 100) + '%'; bar.append(fill);
+    tx.append(el('b', '', c.text), el('small', '', c.done ? 'Réussi !' : Math.min(c.prog, c.n) + ' / ' + c.n), bar);
+    row.append(tx, el('span', 'rw', (c.done ? '✓ ' : '+') + c.r));
+    return row;
+  }));
+}
+function renderAch() {
+  $('achSum').textContent = achDone.length + ' / ' + ACH.length + ' débloqués';
+  $('achList').replaceChildren(...ACH.map(a => {
+    const done = achDone.includes(a.id), row = el('div', 'item' + (done ? ' done' : ' lock')), tx = el('div', 'tx');
+    tx.append(el('b', '', a.name), el('small', '', a.desc));
+    row.append(tx, el('span', 'rw', (done ? '✓ ' : '+') + a.r));
+    return row;
+  }));
+}
+function menuCounts() {
+  if (daily.day !== todayKey()) daily = loadDaily();
+  $('dailyCount').textContent = daily.list.filter(c => c.done).length + '/3';
+  $('achCount').textContent = achDone.length + '/' + ACH.length;
+}
+$('dailyOpen').addEventListener('click', () => { renderDaily(); $('dailyP').classList.remove('hide'); });
+$('achOpen').addEventListener('click', () => { renderAch(); $('achP').classList.remove('hide'); });
+for (const b of document.querySelectorAll('.closeP')) b.addEventListener('click', () => { b.closest('.panel').classList.add('hide'); menuCounts(); coinLabels(); });
+menuCounts(); checkAch();
 $('shopOpen').addEventListener('click', () => { renderShop(); $('shop').classList.remove('hide'); });
 $('shopClose').addEventListener('click', () => { $('shop').classList.add('hide'); coinLabels(); });
 coinLabels();
 
 function showBest() { $('menuBest').hidden = !best; $('menuBestVal').textContent = best; }
 showBest();
+
+// ---------- power-ups ----------
+const POWER = {
+  shield: { name: 'Bouclier',   col: '#58a6ff', go: () => { shieldOn = true; } },
+  slow:   { name: 'Ralenti',    col: '#c77dff', go: () => { slowT = upVal('slow'); } },
+  magnet: { name: 'Aimant',     col: '#ff5c8a', go: () => { magnetT = upVal('magnet'); } },
+  mini:   { name: 'Mini-drone', col: '#7cf29a', go: () => { miniT = upVal('mini'); } },
+  double: { name: 'Orbes x2',   col: '#ffd166', go: () => { doubleT = upVal('double'); } },
+  turbo:  { name: 'Turbo !',    col: '#ff9f1c', go: () => { turboLeft = upVal('turbo'); } }
+};
 
 // ---------- update ----------
 function circleRect(cx_, cy_, r, x, y, w, h) {
@@ -736,10 +995,28 @@ function update(dt) {
     drone.thrust = .4 + Math.sin(t * 9) * .2;
   }
   if (state === 'play') {
-    speed = flySpeed();
+    speed = flySpeed() * (turboLeft > 0 ? 1.9 : 1);
     worldX += speed * d;
-    drone.vy = Math.min(drone.vy + 1850 * d, 900);
-    drone.y += drone.vy * d;
+    drone.r = miniT > 0 ? 10 : 17;
+    if (turboLeft > 0) {
+      // turbo: no gravity, the drone steers itself into the next opening
+      const nx = pylons.find(q => q.x + q.w > drone.x - 10);
+      const ty = nx ? nx.cy : H * .45;
+      drone.vy = 0; drone.y += (ty - drone.y) * Math.min(1, 7 * dt); drone.thrust = 1;
+      if (Math.random() < .8) parts.push({ x: drone.x - 20, y: drone.y + rnd(-10, 10), vx: -rnd(300, 600), vy: 0, life: .3, max: .3, r: rnd(2, 4), col: '#ff9f1c' });
+    } else {
+      drone.vy = Math.min(drone.vy + 1850 * d, 900);
+      drone.y += drone.vy * d;
+    }
+    if ((nightNext -= dt) <= 0) {
+      const opts = [1, 0, -.8].filter(v => v !== nightTarget);
+      nightTarget = opts[Math.floor(Math.random() * opts.length)];
+      nightNext = rnd(18, 40);
+      floaters.push({ text: nightTarget > 0 ? 'La nuit tombe…' : nightTarget < 0 ? 'Le jour se lève' : 'Crépuscule', x: W / 2, y: H * .2, life: 1.8, col: '#fff6ee', big: true });
+    }
+    if (magnetT > 0) magnetT -= dt;
+    if (miniT > 0) miniT -= dt;
+    if (doubleT > 0) doubleT -= dt;
     drone.rot += ((Math.max(-.45, Math.min(1.1, drone.vy / 700))) - drone.rot) * Math.min(1, 10 * dt);
     drone.thrust = Math.max(0, drone.thrust - dt * 4);
     if (drone.y < drone.r) { drone.y = drone.r; drone.vy = 0; }
@@ -753,22 +1030,25 @@ function update(dt) {
       p.x -= speed * d;
       if (p.moving) { p.ph += d * p.sp; p.cy = p.base + Math.sin(p.ph) * p.amp; }
       const top = p.cy - p.g / 2, bot = p.cy + p.g / 2;
-      if (!p.hit && invuln <= 0 && (circleRect(drone.x, drone.y, drone.r - 3, p.x, -50, p.w, top + 50) || circleRect(drone.x, drone.y, drone.r - 3, p.x, bot, p.w, H))) {
+      if (!p.hit && invuln <= 0 && turboLeft <= 0 && (circleRect(drone.x, drone.y, drone.r - 3, p.x, -50, p.w, top + 50) || circleRect(drone.x, drone.y, drone.r - 3, p.x, bot, p.w, H))) {
         if (shieldOn) { shieldOn = false; invuln = 1.1; p.hit = true; sfx.shield(); buzz(30, 'shield'); burst(drone.x, drone.y, '#58a6ff', 30, 320, .7); floater('Bouclier !', drone.x, drone.y - 40, '#58a6ff'); shake = reduced ? 0 : 8; }
         else return gameOver();
       }
       if (!p.passed && p.x + p.w < drone.x) {
         p.passed = true; score++;
+        if (turboLeft > 0 && --turboLeft === 0) { invuln = .8; floater('Fin du turbo', drone.x + 30, drone.y - 40, '#ff9f1c'); }
         const off = Math.abs(drone.y - p.cy);
         if (off < p.g * .16) {
           combo++; bestCombo = Math.max(bestCombo, combo);
+          stat('perfects', 1); stat('bestCombo', combo, true); dailyHit('perfects', 1); dailyHit('combo', combo);
           const bonus = combo >= 3 ? 1 : 0; score += bonus;
           sfx.perfect(Math.min(combo, 8)); buzz(10, 'perfect');
           floater(combo > 1 ? 'Parfait x' + combo + (bonus ? '  +1' : '') : 'Parfait', drone.x + 20, drone.y - 36, '#5cf2c8');
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
+        dailyHit('score', score);
         if (levelOf(score) > level) {
-          level = levelOf(score); sfx.power(); buzz(20, 'perfect');
+          level = levelOf(score); stat('maxLevel', level, true); dailyHit('level', level); sfx.power(); buzz(20, 'perfect');
           floaters.push({ text: 'Niveau ' + level, x: W / 2, y: H * .3, life: 1.6, col: '#ffd166', big: true });
         }
       }
@@ -777,16 +1057,25 @@ function update(dt) {
 
     for (const it of items) {
       if (it.p) { it.x = it.p.x + it.p.w / 2; it.y = it.p.cy; } else it.x -= speed * d;
+      // magnet: orbs within reach fly to the drone
+      if (magnetT > 0 && it.type === 'orb') {
+        const dx = drone.x - it.x, dy = drone.y - it.y, dist = Math.hypot(dx, dy);
+        if (dist < 320) { const v = Math.min(dist, 900 * dt); it.x += dx / dist * v; it.y += dy / dist * v; }
+      }
       if (!it.got && (it.x - drone.x) ** 2 + (it.y - drone.y) ** 2 < (drone.r + 16) ** 2) {
         it.got = true;
-        if (it.type === 'orb') { orbs++; sfx.orb(); burst(it.x, it.y, '#ffd166', 12, 180, .45); floater('+1', it.x, it.y - 24, '#ffd166'); }
-        if (it.type === 'shield') { shieldOn = true; sfx.power(); burst(it.x, it.y, '#58a6ff', 20, 220, .6); floater('Bouclier', it.x, it.y - 30, '#58a6ff'); }
-        if (it.type === 'slow') { slowT = 4.5; sfx.power(); burst(it.x, it.y, '#c77dff', 20, 220, .6); floater('Ralenti', it.x, it.y - 30, '#c77dff'); }
+        if (it.type === 'orb') {
+          const n = doubleT > 0 ? 2 : 1; orbs += n; stat('orbs', n); dailyHit('orbs', n);
+          sfx.orb(); burst(it.x, it.y, '#ffd166', 12, 180, .45); floater('+' + n, it.x, it.y - 24, '#ffd166');
+        } else {
+          const P = POWER[it.type]; P.go(); stat('powerups', 1); dailyHit('power', 1);
+          sfx.power(); burst(it.x, it.y, P.col, 20, 220, .6); floater(P.name, it.x, it.y - 30, P.col);
+        }
       }
     }
     items = items.filter(i => !i.got && i.x > -60);
 
-    if (drone.y + drone.r > H - GROUND) { drone.y = H - GROUND - drone.r; return gameOver(); }
+    if (drone.y + drone.r > H - GROUND) { drone.y = H - GROUND - drone.r; if (turboLeft <= 0) return gameOver(); }
   }
   if (state === 'revive') {
     reviveT -= dt;
@@ -803,15 +1092,17 @@ function update(dt) {
   parts = parts.filter(p => p.life > 0);
   for (const f of floaters) { f.y -= 50 * dt; f.life -= dt * 1.1; }
   floaters = floaters.filter(f => f.life > 0);
+  if (state !== 'play' && state !== 'paused') nightTarget = 0;
+  if (state !== 'paused') nightK += (nightTarget - nightK) * Math.min(1, dt * .45);   // ~5 s transition
   shake = Math.max(0, shake - dt * 40); flash = Math.max(0, flash - dt * 3);
 }
 
 // ---------- draw ----------
 function sky() {
-  const g = cx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#1b1035'); g.addColorStop(.45, '#4a1f5c'); g.addColorStop(.75, '#c24d63'); g.addColorStop(1, '#ff9a62');
+  const th = theme, g = cx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, th.sky[0]); g.addColorStop(.45, th.sky[1]); g.addColorStop(.75, th.sky[2]); g.addColorStop(1, th.sky[3]);
   cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  for (const s of stars) {
+  if (th.stars) for (const s of stars) {
     cx.globalAlpha = .4 + .6 * Math.abs(Math.sin(t * 1.3 + s.p));
     cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(s.x * W, s.y * H, s.r, 0, 6.283); cx.fill();
   }
@@ -821,12 +1112,15 @@ function sky() {
   const pxx = px < -120 ? px + W * 1.6 : px;
   cx.save(); cx.translate(pxx, py);
   const pg = cx.createRadialGradient(-20, -20, 10, 0, 0, 70);
-  pg.addColorStop(0, '#ffd1a8'); pg.addColorStop(1, '#e0607a');
-  cx.fillStyle = pg; cx.beginPath(); cx.arc(0, 0, 62, 0, 6.283); cx.fill();
-  cx.rotate(-.35); cx.strokeStyle = '#ffe3c999'; cx.lineWidth = 6;
-  cx.beginPath(); cx.ellipse(0, 0, 112, 22, 0, 0, Math.PI, false); cx.stroke();
-  cx.strokeStyle = '#ffe3c955'; cx.lineWidth = 3;
-  cx.beginPath(); cx.ellipse(0, 0, 128, 27, 0, 0, Math.PI, false); cx.stroke();
+  pg.addColorStop(0, th.planet[0]); pg.addColorStop(1, th.planet[1]);
+  if (!th.stars) { cx.shadowColor = th.planet[1]; cx.shadowBlur = 40; }
+  cx.fillStyle = pg; cx.beginPath(); cx.arc(0, 0, 62, 0, 6.283); cx.fill(); cx.shadowBlur = 0;
+  if (th.ring) {
+    cx.rotate(-.35); cx.strokeStyle = th.ring + '99'; cx.lineWidth = 6;
+    cx.beginPath(); cx.ellipse(0, 0, 112, 22, 0, 0, Math.PI, false); cx.stroke();
+    cx.strokeStyle = th.ring + '55'; cx.lineWidth = 3;
+    cx.beginPath(); cx.ellipse(0, 0, 128, 27, 0, 0, Math.PI, false); cx.stroke();
+  }
   cx.restore();
   // flying cars
   for (const c of cars) {
@@ -845,18 +1139,45 @@ function sky() {
   }
   // haze
   const hz = cx.createLinearGradient(0, H - GROUND - 120, 0, H - GROUND);
-  hz.addColorStop(0, '#ff9a6200'); hz.addColorStop(1, '#ff9a6233');
+  hz.addColorStop(0, th.haze + '00'); hz.addColorStop(1, th.haze + '33');
   cx.fillStyle = hz; cx.fillRect(0, H - GROUND - 120, W, 120);
+  timeOfDay(1);
+}
+// night: dark blue veil + stars + lit windows glow; day: warm light veil
+function timeOfDay(k) {
+  if (nightK > .01) {
+    cx.fillStyle = `rgba(4,2,26,${.6 * nightK * k})`; cx.fillRect(0, 0, W, H);
+    if (k === 1) {
+      cx.fillStyle = '#fff';
+      for (const s of stars) { cx.globalAlpha = nightK * (.4 + .6 * Math.abs(Math.sin(t * 1.3 + s.p))); cx.beginPath(); cx.arc(s.x * W, s.y * H, s.r, 0, 6.283); cx.fill(); }
+      cx.globalAlpha = nightK * .18; cx.globalCompositeOperation = 'lighter';
+      for (const L of layers) { const off = (worldX * L.speed) % L.lw; cx.drawImage(L.c, -off, 0, L.lw, H); cx.drawImage(L.c, -off + L.lw, 0, L.lw, H); }
+      cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1;
+    }
+  } else if (nightK < -.01) {
+    cx.fillStyle = `rgba(255,244,214,${.32 * -nightK * k})`; cx.fillRect(0, 0, W, H);
+  }
 }
 function ground() {
-  const y = H - GROUND;
-  cx.fillStyle = '#140b28'; cx.fillRect(0, y, W, GROUND);
-  cx.fillStyle = '#5cf2c8'; cx.fillRect(0, y, W, 3);
+  const y = H - GROUND, G = theme.ground;
+  cx.fillStyle = G[0]; cx.fillRect(0, y, W, GROUND);
+  cx.save(); cx.beginPath(); cx.rect(0, y, W, GROUND); cx.clip(); timeOfDay(.6); cx.restore();
+  cx.fillStyle = G[1]; cx.fillRect(0, y, W, 3);
   cx.globalAlpha = .5; cx.fillRect(0, y + 3, W, 1); cx.globalAlpha = 1;
+  if (theme.water) {
+    // ocean: rolling wave lines instead of the rail
+    cx.strokeStyle = G[2]; cx.lineWidth = 3;
+    for (let row = 0; row < 3; row++) {
+      cx.beginPath();
+      for (let x = 0; x <= W; x += 8) cx.lineTo(x, y + 16 + row * 18 + Math.sin((x + worldX * (1 + row * .3)) * .04 + t * 2) * 4);
+      cx.stroke();
+    }
+    return;
+  }
   const off = worldX % 48;
-  cx.fillStyle = '#2d1a52';
+  cx.fillStyle = G[2];
   for (let x = -off; x < W; x += 48) { cx.beginPath(); cx.moveTo(x, y + 14); cx.lineTo(x + 30, y + 14); cx.lineTo(x + 18, y + 34); cx.lineTo(x - 12, y + 34); cx.fill(); }
-  cx.fillStyle = '#ff6f59';
+  cx.fillStyle = G[3];
   const o2 = worldX % 160;
   for (let x = -o2; x < W; x += 160) cx.fillRect(x, y + 48, 40, 3);
 }
@@ -888,7 +1209,7 @@ function pylon(p) {
 function roundRect(x, y, w, h, r) { cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
 function item(it) {
   const bob = Math.sin(t * 4 + it.x * .02) * 4, y = it.y + bob;
-  const col = it.type === 'orb' ? '#ffd166' : it.type === 'shield' ? '#58a6ff' : '#c77dff';
+  const col = it.type === 'orb' ? '#ffd166' : POWER[it.type].col;
   cx.save(); cx.translate(it.x, y);
   cx.shadowColor = col; cx.shadowBlur = 20; cx.fillStyle = col;
   if (it.type === 'orb') { cx.beginPath(); cx.arc(0, 0, 9, 0, 6.283); cx.fill(); cx.fillStyle = '#fff8'; cx.beginPath(); cx.arc(-3, -3, 3, 0, 6.283); cx.fill(); }
@@ -896,8 +1217,13 @@ function item(it) {
     cx.rotate(t * 1.5);
     cx.strokeStyle = col; cx.lineWidth = 3; cx.beginPath(); cx.arc(0, 0, 16, 0, 6.283); cx.stroke();
     cx.rotate(-t * 1.5); cx.shadowBlur = 0; cx.fillStyle = col;
+    cx.strokeStyle = col; cx.lineWidth = 3.5; cx.lineCap = 'round';
     if (it.type === 'shield') { cx.beginPath(); cx.moveTo(0, -9); cx.lineTo(8, -5); cx.lineTo(6, 5); cx.lineTo(0, 10); cx.lineTo(-6, 5); cx.lineTo(-8, -5); cx.closePath(); cx.fill(); }
-    else { cx.beginPath(); cx.moveTo(-6, -8); cx.lineTo(6, -8); cx.lineTo(-6, 8); cx.lineTo(6, 8); cx.closePath(); cx.fill(); }
+    else if (it.type === 'slow') { cx.beginPath(); cx.moveTo(-6, -8); cx.lineTo(6, -8); cx.lineTo(-6, 8); cx.lineTo(6, 8); cx.closePath(); cx.fill(); }
+    else if (it.type === 'magnet') { cx.beginPath(); cx.arc(0, 0, 6, 0, Math.PI); cx.stroke(); cx.beginPath(); cx.moveTo(-6, 0); cx.lineTo(-6, -7); cx.moveTo(6, 0); cx.lineTo(6, -7); cx.stroke(); }
+    else if (it.type === 'mini') { cx.beginPath(); cx.arc(0, 0, 4, 0, 6.283); cx.fill(); cx.beginPath(); cx.arc(0, 0, 9, 0, 6.283); cx.lineWidth = 1.5; cx.stroke(); }
+    else if (it.type === 'double') { cx.font = '700 14px "Chakra Petch", system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('x2', 0, 1); cx.textBaseline = 'alphabetic'; }
+    else if (it.type === 'turbo') { cx.beginPath(); cx.moveTo(-7, -7); cx.lineTo(0, 0); cx.lineTo(-7, 7); cx.moveTo(1, -7); cx.lineTo(8, 0); cx.lineTo(1, 7); cx.stroke(); }
   }
   cx.restore();
 }
@@ -943,8 +1269,9 @@ function droneSprite() {
   // trail particles for skins that have one
   if (skin.trail && (state === 'play' || state === 'menu') && Math.random() < .6)
     parts.push({ x: d.x - 14, y: d.y + rnd(-6, 8), vx: -rnd(60, 140), vy: rnd(-20, 20), life: .5, max: .5, r: rnd(2, 3.5), col: skin.trail === 'prism' ? hue(t * 120 + rnd(0, 90)) : skin.trail });
-  cx.save(); cx.translate(d.x, d.y);
-  drawDrone(cx, skin, { rot: d.rot, thrust: d.thrust, look: Math.min(3, d.vy / -200), time: t, flame: d.thrust > 0 || state === 'menu' });
+  cx.save(); cx.translate(d.x, d.y); if (miniT > 0) cx.scale(.6, .6);
+  if (magnetT > 0) { cx.strokeStyle = '#ff5c8a55'; cx.lineWidth = 2; cx.beginPath(); cx.arc(0, 0, 40 + 6 * Math.sin(t * 8), 0, 6.283); cx.stroke(); }
+  drawDrone(cx, skin, { rot: d.rot, thrust: d.thrust, look: Math.min(3, d.vy / -200), time: t, flame: d.thrust > 0 || state === 'menu' || turboLeft > 0 });
   cx.restore();
   if (shieldOn) {
     cx.save(); cx.translate(d.x, d.y);
@@ -965,9 +1292,12 @@ function hud() {
   cx.textAlign = 'left'; cx.fillStyle = '#ffd166';
   cx.beginPath(); cx.arc(28, 40 + sTop, 7, 0, 6.283); cx.fill();
   cx.fillText(orbs, 42, 46 + sTop);
-  if (slowT > 0) {
-    cx.fillStyle = '#c77dff'; cx.fillRect(W / 2 - 60, 116 + sTop, 120 * (slowT / 4.5), 5);
+  let by = 116 + sTop;
+  for (const [v, id] of [[slowT, 'slow'], [magnetT, 'magnet'], [miniT, 'mini'], [doubleT, 'double']]) if (v > 0) {
+    cx.fillStyle = '#0006'; cx.fillRect(W / 2 - 60, by, 120, 5);
+    cx.fillStyle = U[id].col; cx.fillRect(W / 2 - 60, by, 120 * Math.min(1, v / upVal(id)), 5); by += 9;
   }
+  if (turboLeft > 0) { cx.textAlign = 'center'; cx.fillStyle = '#ff9f1c'; cx.fillText('TURBO · ' + turboLeft, W / 2, by + 14); }
 }
 function draw() {
   cx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);

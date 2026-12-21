@@ -20,3 +20,12 @@ Le jeu tient dans un seul fichier : `game/index.html` (HTML5 + Canvas, aucune d�
 - **Ralenti** (violet) : ralentit le temps pendant 4,5 s.
 - Dès 8 points, certains pylônes (lumière corail) bougent de haut en bas. La vitesse augmente et les ouvertures se resserrent.
 - Record et réglage du son sauvegardés sur l'appareil.
+
+## Contenu (v20)
+
+- **Bonus en vol** : bouclier, ralenti, aimant (attire les orbes), mini-drone, orbes x2, turbo (traverse plusieurs poteaux).
+- **Seconde chance** : une fois par partie, 15 orbes.
+- **Boutique** (payée en orbes) : 8 drones, améliorations de durée des bonus (3 niveaux), boucliers de départ, 4 décors, 4 musiques.
+- **Défis du jour** (3 par jour) et **14 succès**, qui rapportent des orbes.
+- **Cycle jour / nuit** aléatoire pendant la partie.
+- **Classement en ligne** (Supabase, voir `supabase.sql`).
