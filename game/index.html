@@ -420,7 +420,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 9;
+const VERSION = 10;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -513,8 +513,9 @@ $('vib').addEventListener('click', () => { hapticsOn = !hapticsOn; store.set('ha
 // Fill in LB with the project's URL and its publishable / anon key (both are meant
 // to be public). Until then everything below stays hidden. The database keeps one
 // row per player (best score only) and only accepts writes through skydrift_submit_score().
-const LB = { url: '', key: '' };
-const lbOn = !!(LB.url && LB.key);
+const LB = { url: 'https://vylwsvunyyekackrevjw.supabase.co', key: 'sb_publishable_Gb49vY-xokUlr4KVFOfZww_3Dg0aJvi' };
+// only on the real online version (the claude.ai preview is not allowed to reach Supabase)
+const lbOn = !!(LB.url && LB.key) && /(\.github\.io|^localhost|^)$/.test(location.hostname);
 const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : r & 3 | 8).toString(16); });
 let pid = store.get('pid', ''); if (!pid) { pid = uuid(); store.set('pid', pid); }
 let pseudo = store.get('pseudo', '');
