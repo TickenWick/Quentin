@@ -3,8 +3,9 @@ import * as T from './three.module.min.js';
 // ───────── Réglages faciles à modifier ─────────
 const V0 = 22, VMAX = 42, VBOOST = 17;        // vitesses (m/s) : départ, maximum, turbo
 const GRAV = 30, JUMP = 11.5;                 // gravité et force du saut
-const LEAK = 1.1;                             // pression perdue par seconde
-const HIT = 34, PUMP = 30;                    // dégâts d'une épave, gain d'une pompe
+const TIME0 = 30, GATE = 14;                  // chrono de départ ; écart entre deux portiques (en secondes de course)
+const BONUS0 = 14, BONUS1 = 7;                // secondes gagnées à un portique : au début, puis en difficulté maximale
+const FALL = 2, STRONG = 6;                   // secondes perdues en tombant, durée du pneu géant
 const R = 0.9, DS = 2, CH = 20, AHEAD = 9;    // rayon du pneu, pas de la piste, longueur d'un tronçon, tronçons visibles
 
 const $ = id => document.getElementById(id);
@@ -20,11 +21,18 @@ const store = {
 const renderer = new T.WebGLRenderer({ canvas: $('c'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new T.Scene();
-const SKY = 0x8fdcf0;
-scene.background = new T.Color(SKY);
-scene.fog = new T.Fog(SKY, 110, 300);
+const paint = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; };
+scene.background = paint(4, 256, c => { const g = c.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#0560d8'); g.addColorStop(.32, '#1c93f0'); g.addColorStop(.5, '#7fdcf8'); c.fillStyle = g; c.fillRect(0, 0, 4, 256); });
+scene.fog = new T.Fog(0x2fb0a0, 120, 330);
+// Pavés gris et mauves dessinés à la volée
+const cobble = paint(512, 512, c => {
+  c.fillStyle = '#b9b7b4'; c.fillRect(0, 0, 512, 512);
+  const cols = ['#8b8d90', '#7f8386', '#97979a', '#8a7f97', '#7a6f90', '#94808a', '#868a86'];
+  for (let y = 0; y < 8; y++) { let x = y % 2 ? -30 : 0; const x0 = x; while (x < x0 + 512) { let w = 50 + Math.random() * 70; if (x0 + 512 - x - w < 45) w = x0 + 512 - x; for (const o of [0, 512]) { c.fillStyle = cols[(y * 5 + Math.round(x)) % 7]; c.beginPath(); c.roundRect(x + o + 4, y * 64 + 4, w - 8, 56, 11); c.fill(); c.fillStyle = '#ffffff1c'; c.beginPath(); c.roundRect(x + o + 8, y * 64 + 7, w - 18, 16, 8); c.fill(); } x += w; } }
+});
+cobble.wrapS = cobble.wrapT = T.RepeatWrapping; cobble.anisotropy = 8;
 const cam = new T.PerspectiveCamera(62, 1, 0.1, 900);
-scene.add(new T.HemisphereLight(0xffffff, 0x7a5a9a, 2));
+scene.add(new T.HemisphereLight(0xffffff, 0x5a8a6a, 2.3));
 const sun = new T.DirectionalLight(0xfff0c8, 2.4);
 sun.position.set(-4, 9, -5); scene.add(sun);
 function resize() {
@@ -36,8 +44,9 @@ addEventListener('resize', resize); resize();
 const mat = (color, o) => new T.MeshLambertMaterial({ color, flatShading: true, ...o });
 const M = {
   ink: mat(0x2a1840), white: mat(0xffffff), red: mat(0xf0342c), yel: mat(0xffc81a), blue: mat(0x1f8fe0), steel: mat(0xc9d2dc),
-  rust: mat(0xb5552a), plum: mat(0x8a3fa0), teal: mat(0x1c8f86), tree: mat(0x2f8a4c), tree2: mat(0x53a83d), trunk: mat(0x6b4630),
-  stone: mat(0xb9a6c4), glow: new T.MeshBasicMaterial({ color: 0x35f0ff }), road: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  rust: mat(0xb5552a), plum: mat(0x8a3fa0), teal: mat(0x1c8f86), tree: mat(0x1f8a24), tree2: mat(0x2c9e2a), trunk: mat(0xb0683a),
+  stone: mat(0xb9a6c4), glow: new T.MeshBasicMaterial({ color: 0x35f0ff }), road: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), cob: new T.MeshLambertMaterial({ map: cobble, side: T.DoubleSide }),
+  tot: mat(0xe0182c), totd: mat(0x9c0f22), wood: mat(0xb8642a), gold: mat(0xffa91a), gold2: mat(0xffc93a), grass: mat(0x3fae2a), earth: mat(0x9a5a3a), lime: mat(0x4fd81e, { emissive: 0x1f7a00 })
 };
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); return o; };
 const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
@@ -45,10 +54,10 @@ const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.posi
 // Décor lointain qui suit le joueur
 const far = new T.Group(); scene.add(far);
 const GY = -18;
-const ground = mesh(new T.CircleGeometry(700, 40), mat(0x7cbf4b), 0, GY, 0); ground.rotation.x = -Math.PI / 2; far.add(ground);
-for (let i = 0; i < 26; i++) {
-  const a = i / 26 * 6.283, r = rnd(330, 420), h = rnd(50, 120);
-  far.add(mesh(new T.ConeGeometry(rnd(70, 120), h, 7), new T.MeshBasicMaterial({ color: pick([0x9a86cf, 0xab93d6, 0x8a9fd8]), fog: false }), Math.sin(a) * r, GY + h / 2 - 4, Math.cos(a) * r));
+const ground = mesh(new T.CircleGeometry(700, 40), mat(0x12964a), 0, GY, 0); ground.rotation.x = -Math.PI / 2; far.add(ground);
+for (let i = 0; i < 26; i++) { // collines rondes
+  const a = i / 26 * 6.283, r = rnd(270, 390), k = rnd(38, 72), m = mesh(new T.SphereGeometry(k, 12, 8), new T.MeshLambertMaterial({ color: pick([0x17a55a, 0x1fb26a, 0x149a62]), flatShading: true, fog: false }), Math.sin(a) * r, GY - 6, Math.cos(a) * r);
+  m.scale.y = rnd(.8, 1.35); far.add(m);
 }
 for (let i = 0; i < 16; i++) {
   const a = i / 16 * 6.283 + rnd(0, .3), c = new T.Group();
@@ -59,23 +68,21 @@ for (let i = 0; i < 16; i++) {
 // ───────── Le pneu ─────────
 const tyre = new T.Group(), trickG = new T.Group(), spinG = new T.Group();
 {
-  const rub = new T.MeshPhongMaterial({ color: 0x2b2833, shininess: 30, specular: 0x666677 });
-  const pts = [[.5, -.3], [.62, -.37], [.76, -.36], [.85, -.27], [.87, 0], [.85, .27], [.76, .36], [.62, .37], [.5, .3]].map(p => new T.Vector2(...p));
-  spinG.add(new T.Mesh(new T.LatheGeometry(pts, 40), rub));
-  for (let i = 0; i < 26; i++) for (const s of [-1, 1]) {
-    const a = (i + (s > 0 ? .5 : 0)) / 26 * 6.283, b = box(.09, .27, .13, rub, Math.cos(a) * .87, s * .17, Math.sin(a) * .87);
-    b.rotation.set(0, -a, 0); spinG.add(b);
+  const rub = mat(0x34343a), dark = mat(0x232328), hub = mat(0x1787e0), cyan = mat(0x7fe0ee), bolt = mat(0x5a55b0);
+  const pts = [[.42, -.5], [.6, -.56], [.78, -.52], [.86, -.38], [.86, .38], [.78, .52], [.6, .56], [.42, .5]].map(p => new T.Vector2(...p));
+  spinG.add(new T.Mesh(new T.LatheGeometry(pts, 22), rub));
+  for (let i = 0; i < 16; i++) { // crampons en biais
+    const a = i / 16 * 6.283, h = new T.Group(), b = box(.1, 1.02, .2, dark, .86, 0, 0); b.rotation.x = .28; h.add(b); h.rotation.y = -a; spinG.add(h);
   }
   for (const s of [-1, 1]) {
-    const ring = mesh(new T.TorusGeometry(.69, .035, 8, 40), M.yel, 0, s * .365, 0); ring.rotation.x = Math.PI / 2; spinG.add(ring);
-    spinG.add(mesh(new T.CylinderGeometry(.15, .15, .08, 12), M.red, 0, s * .2, 0));
-    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, b = box(.42, .07, .15, M.steel, Math.cos(a) * .3, s * .17, Math.sin(a) * .3); b.rotation.y = -a; spinG.add(b); }
+    spinG.add(mesh(new T.CylinderGeometry(s > 0 ? .4 : .5, s > 0 ? .5 : .4, .16, 18), cyan, 0, s * .54, 0));
+    const band = box(.3, .03, .76, hub, 0, s * .625, 0); band.rotation.y = .6; spinG.add(band);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .2; spinG.add(mesh(new T.CylinderGeometry(.05, .05, .05, 8), bolt, Math.cos(a) * .33, s * .63, Math.sin(a) * .33)); }
   }
-  spinG.add(mesh(new T.CylinderGeometry(.52, .52, .5, 30, 1, true), new T.MeshPhongMaterial({ color: 0xdfe6ee, side: T.DoubleSide, shininess: 80 })));
   const ax = new T.Group(); ax.rotation.z = Math.PI / 2; ax.add(spinG);
   trickG.add(ax); tyre.add(trickG); scene.add(tyre);
 }
-const shadow = mesh(new T.CircleGeometry(.55, 20), new T.MeshBasicMaterial({ color: 0x140a24, transparent: true, opacity: .45, depthWrite: false }));
+const shadow = mesh(new T.CircleGeometry(.7, 20), new T.MeshBasicMaterial({ color: 0x140a24, transparent: true, opacity: .45, depthWrite: false }));
 scene.add(shadow);
 // Traînée du turbo et éclats
 const bits = [];
@@ -106,16 +113,19 @@ function run(n, o = {}) { // tronçon lissé
 const safeSlope = m => gen.y > 7 ? -m : gen.y < -3 ? m : pick([-m, m]);
 const safeCurv = m => gen.yaw > .45 ? -m : gen.yaw < -.45 ? m : pick([-m, m]);
 function section() {
+  if (headS() > gen.gate) { // portique-horloge
+    const v = Math.min(VMAX, V0 + headS() / 130); run(14, {}); add('gate', headS() - 14, 0); items.at(-1).w = gen.w; gen.gate = headS() + v * GATE; return;
+  }
   const s0 = headS(), d = clamp(s0 / 3500, 0, 1), v = Math.min(VMAX, V0 + s0 / 130);
   const w = lerp(5.4, 3.7, d);
-  const kind = s0 < 90 ? 'droit' : pick(['droit', 'virage', 'virage', 'virage', 'bosse', 'tremplin', 'tremplin', 'trou', 'chicane', 'etroit']);
+  let kind = s0 < 90 ? 'droit' : pick(['droit', 'virage', 'virage', 'virage', 'bosse', 'tremplin', 'tremplin', 'trou', 'chicane', 'etroit']);
   if (kind === 'droit') { run(18, { w, slope: safeSlope(.04) }); fill(s0, headS(), w, d); }
   if (kind === 'virage') {
     const c = safeCurv(rnd(.014, lerp(.02, .029, d)));
     run(Math.round(rnd(.6, .95) / Math.abs(c) / DS), { w: w + .5, curv: c, slope: safeSlope(rnd(0, .05)) });
     // boulons à la corde : couper le virage rapporte
     const e = headS(); for (let s = s0 + 16; s < e - 10; s += 5) add('bolt', s, Math.sign(c) * -(w - 1.4));
-    if (Math.random() < .3 + d * .5) add('wreck', (s0 + e) / 2, Math.sign(c) * rnd(.5, 2));
+    if (Math.random() < .3 + d * .5) add('totem', (s0 + e) / 2, Math.sign(c) * rnd(.5, 2));
   }
   if (kind === 'chicane') {
     const c = safeCurv(.024); run(16, { w, curv: c }); run(28, { w, curv: -c }); run(14, { w, curv: c }); fill(s0 + 10, headS(), w, d * .6);
@@ -127,7 +137,7 @@ function section() {
     for (let i = 0; i < 5; i++) sample(.3, 0, gen.w, false);
     const lip = headS(), n = Math.ceil(v * .42 / DS);
     for (let i = 0; i < n; i++) sample(-2.4 / (n * DS), 0, gen.w, i > 0);
-    for (let i = 1; i < 6; i++) add('bolt', lip + i * v * .11, 0, 2.6 + Math.sin(i / 6 * 3.14) * 1.7);
+    if (Math.random() < .7) add('ring', lip + v * .2, 0, 3.6); else for (let i = 1; i < 6; i++) add('bolt', lip + i * v * .11, 0, 2.6 + Math.sin(i / 6 * 3.14) * 1.7);
     run(16, { w: w + 1 });
   }
   if (kind === 'trou') {
@@ -141,34 +151,39 @@ function section() {
 function fill(a, b, w, d) {
   for (let s = a + 12; s < b - 6; s += lerp(17, 12, d)) {
     const x = rnd(-w + 1.3, w - 1.3), r = Math.random();
-    if (r < .33 + d * .2) add('wreck', s, x, 0, Math.random() < d * .7);
+    if (r < .33 + d * .2) add('totem', s, x, 0, Math.random() < d * .7);
     else if (r < .7) for (let i = 0; i < 4; i++) add('bolt', s + i * 2.4, x);
     else if (r < .84) add('pump', s, x);
     else if (r < .95) add('boost', s, x);
-    else if (r < .97 && s > 500) add('spare', s, x);
   }
 }
 const G = {
   nut: new T.TorusGeometry(.42, .17, 4, 6), cyl: new T.CylinderGeometry(.32, .32, .9, 12), cap: new T.CylinderGeometry(.13, .13, .3, 8),
   arrow: (() => { const s = new T.Shape(); s.moveTo(-1.1, -.5); s.lineTo(0, .5); s.lineTo(1.1, -.5); s.lineTo(1.1, .1); s.lineTo(0, 1.1); s.lineTo(-1.1, .1); return new T.ShapeGeometry(s); })(),
-  torus: new T.TorusGeometry(.55, .24, 8, 18), tree: new T.ConeGeometry(3, 9, 7), trunk: new T.CylinderGeometry(.5, .6, 3, 6), eye: new T.SphereGeometry(.27, 10, 8), pupil: new T.SphereGeometry(.12, 8, 6)
+  tree: new T.IcosahedronGeometry(3, 1), trunk: new T.CylinderGeometry(.55, .85, 5, 7), isle: new T.CylinderGeometry(3.2, 3.2, .7, 9), soil: new T.CylinderGeometry(3, 1.6, 2.4, 9),
+  eye: new T.TorusGeometry(.17, .06, 6, 12), pupil: new T.SphereGeometry(.1, 8, 6), ring: new T.TorusGeometry(3, .42, 6, 12), knob: new T.CylinderGeometry(.75, .75, 1, 8)
 };
 const build = {
   bolt() { const g = new T.Group(); g.add(new T.Mesh(G.nut, M.yel)); g.position.y = .9; return g; },
   pump() { const g = new T.Group(); g.add(new T.Mesh(G.cyl, M.blue), mesh(G.cap, M.steel, 0, .6, 0), box(.7, .14, .14, M.red, 0, .78, 0), box(.67, .22, .67, M.white)); g.scale.setScalar(1.35); g.position.y = 1.1; return g; },
-  spare() { const g = new T.Group(); g.add(new T.Mesh(G.torus, M.red), box(.8, .2, .2, M.white), box(.2, .8, .2, M.white)); g.scale.setScalar(1.2); g.position.y = 1.2; return g; },
-  boost() { const g = new T.Group(); for (let i = 0; i < 3; i++) { const a = mesh(G.arrow, M.glow, 0, .06, i * 1.3 - 1.3); a.rotation.x = Math.PI / 2; a.material.side = T.DoubleSide; g.add(a); } return g; },
-  sign() { const g = new T.Group(); g.add(box(.2, 2.6, .2, M.steel, 0, 1.3), box(1.5, 1.5, .15, M.yel, 0, 3), box(.22, .7, .2, M.ink, 0, 3.15), box(.22, .22, .2, M.ink, 0, 2.6)); return g; },
-  wreck() { // épave grincheuse, tournée vers le joueur (−z)
-    const g = new T.Group(), c = pick([M.rust, M.plum, M.teal]);
-    g.add(box(2.1, .95, 1.9, c, 0, .85), box(1.6, .65, 1.2, c, .08, 1.6, .2), box(1.35, .42, .1, M.ink, .08, 1.62, -.42));
-    g.children[1].rotation.z = .09;
+  boost() { const g = new T.Group(); g.add(box(1.5, 1.5, 1.5, M.lime)); for (const y of [-.55, .1]) { const a = mesh(G.arrow, M.white, 0, y + .1, -.77); a.scale.setScalar(.5); a.material.side = T.DoubleSide; g.add(a); } g.position.y = 1; return g; },
+  ring() { const g = new T.Group(); g.add(new T.Mesh(G.ring, M.gold)); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, k = mesh(G.knob, M.gold2, Math.cos(a) * 3.5, Math.sin(a) * 3.5, 0); k.rotation.x = Math.PI / 2; g.add(k); } return g; },
+  gate(it) {
+    const g = new T.Group(), w = it.w + .5;
+    for (const s of [-1, 1]) { g.add(box(.45, 7.6, .45, M.wood, s * w, 2.6), mesh(new T.IcosahedronGeometry(.5, 1), M.gold2, s * w, 6.7, 0)); const b = box(w * 1.06, .9, .6, M.wood, s * w * .5, 6.1); b.rotation.z = -s * .13; g.add(b); }
+    const c = new T.Group(); c.position.set(0, 6.5, -.45); c.scale.setScalar(1.25);
+    for (const [r, m, z] of [[1, M.gold, 0], [.8, M.white, -.1]]) { const d = mesh(new T.CylinderGeometry(r, r, .25, 20), m, 0, 0, z); d.rotation.x = Math.PI / 2; c.add(d); }
+    const h1 = box(.12, .6, .08, M.ink, 0, .25, -.27), h2 = box(.45, .12, .08, M.ink, -.18, 0, -.27); c.add(h1, h2); g.add(c); return g;
+  },
+  sign() { const g = new T.Group(); g.add(box(.25, 2.6, .25, M.wood, 0, 1.3), box(1.5, 1.5, .15, M.yel, 0, 3), box(.22, .7, .2, M.ink, 0, 3.15), box(.22, .22, .2, M.ink, 0, 2.6)); return g; },
+  totem() { // totem grimaçant, tourné vers le joueur (−z)
+    const g = new T.Group();
+    g.add(box(1.75, .5, 1.5, M.tot, 0, .25), box(1.45, 1.75, 1.2, M.tot, 0, 1.3), box(1.6, .3, 1.35, M.totd, 0, 2.25), box(.34, .6, .4, M.totd, 0, 1.4, -.7));
     for (const s of [-1, 1]) {
-      g.add(mesh(G.eye, M.white, s * .62, 1.12, -.95), mesh(G.pupil, M.red, s * .56, 1.1, -1.17));
-      const brow = box(.7, .16, .22, M.ink, s * .6, 1.42, -1.02); brow.rotation.z = s * .42; g.add(brow);
-      g.add(box(.3, .6, .6, M.ink, s * 1.05, .3, -.5), box(.3, .6, .6, M.ink, s * 1.05, .3, .6));
+      g.add(mesh(G.eye, M.white, s * .42, 1.62, -.62), mesh(G.pupil, M.ink, s * .42, 1.62, -.6));
+      const b = box(.55, .15, .2, M.totd, s * .38, 1.93, -.64); b.rotation.z = s * .4; g.add(b, box(.24, .24, .1, M.white, s * .55, .92, -.62));
     }
-    g.add(box(1.5, .4, .1, M.ink, 0, .62, -.96)); for (let i = 0; i < 5; i++) { const t = box(.17, .2, .1, M.white, i * .29 - .58, .7 - (i % 2) * .15, -1.0); g.add(t); }
+    g.add(box(1.1, .34, .1, M.white, 0, .78, -.62), box(1.1, .05, .04, M.totd, 0, .78, -.68)); for (let i = -2; i < 3; i++) g.add(box(.05, .34, .04, M.totd, i * .21, .78, -.68));
     return g;
   }
 };
@@ -181,36 +196,36 @@ const at = s => {
 // (s, écart latéral vers la droite, hauteur) → position dans le monde
 const put = (o, p, x, y) => o.set(p.x - Math.cos(p.yaw) * x, y, p.z + Math.sin(p.yaw) * x);
 
-const C1 = [.13, .1, .2], C2 = [.105, .08, .165], CR = [.85, .05, .04], CW = [1, 1, 1], CY = [1, .82, .12], CS = [.35, .2, .5];
+const RED = [.72, .07, .09], RED2 = [.5, .045, .07], PINK = [.62, .22, .2], WOOD = [.3, .12, .05], WOOD2 = [.2, .075, .035], EDGE = [1, .6, .05];
 function makeChunk(c) {
-  const g = new T.Group(), pos = [], col = [], i0 = c * CH - base;
-  const quad = (a, b, x1, x2, ya, yb, color, z1 = ya, z2 = yb) => {
-    const v = (p, x, y) => [p.x - Math.cos(p.yaw) * x, p.y + y, p.z + Math.sin(p.yaw) * x];
-    const A = v(a, x1(a), ya), B = v(a, x2(a), z1), Cc = v(b, x1(b), yb), D = v(b, x2(b), z2);
-    pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); for (let k = 0; k < 6; k++) col.push(...color);
+  const g = new T.Group(), pos = [], col = [], rp = [], uv = [], i0 = c * CH - base;
+  const v = (p, x, y) => [p.x - Math.cos(p.yaw) * x, p.y + y, p.z + Math.sin(p.yaw) * x];
+  const quad = (A, B, Cc, D, color) => { pos.push(...A, ...B, ...Cc, ...B, ...D, ...Cc); for (let k = 0; k < 6; k++) col.push(...color); };
+  const face = p => { // bout de piste en planches
+    quad(v(p, -p.w, .25), v(p, p.w, .25), v(p, -p.w + .6, -1), v(p, p.w - .6, -1), WOOD); quad(v(p, -p.w + .6, -1), v(p, p.w - .6, -1), v(p, -p.w + 1.2, -2.2), v(p, p.w - 1.2, -2.2), WOOD2);
   };
   for (let i = 0; i < CH; i++) {
-    const a = path[i0 + i], b = path[i0 + i + 1], n = c * CH + i; if (b.gap) continue;
-    const edge = path[i0 + i + 2]?.gap && !b.gap;
-    quad(a, b, p => -p.w + .5, p => p.w - .5, 0, 0, edge ? CY : (n >> 1) % 2 ? C1 : C2);
-    const k = (n >> 1) % 2 ? CR : CW;
-    quad(a, b, p => -p.w, p => -p.w + .5, .1, .1, k); quad(a, b, p => p.w - .5, p => p.w, .1, .1, k);
-    if (n % 4 < 2 && !edge) quad(a, b, () => -.1, () => .1, .02, .02, CW);
-    quad(a, b, p => -p.w, p => -p.w, .1, .1, CS, -1.3, -1.3); quad(a, b, p => p.w, p => p.w, .1, .1, CS, -1.3, -1.3);
+    const a = path[i0 + i], b = path[i0 + i + 1], n = c * CH + i;
+    if (b.gap) { if (!a.gap) face(a); continue; }
+    if (a.gap) face(a);
+    const edge = path[i0 + i + 2]?.gap, k = edge ? EDGE : (n >> 1) % 2 ? RED : RED2, t1 = (n % 4) / 4, t2 = t1 + .25;
+    rp.push(...v(a, -a.w, 0), ...v(a, a.w, 0), ...v(b, -b.w, 0), ...v(a, a.w, 0), ...v(b, b.w, 0), ...v(b, -b.w, 0));
+    const ua = a.w / 8, ub = b.w / 8; uv.push(-ua, t1, ua, t1, -ub, t2, ua, t1, ub, t2, -ub, t2);
+    for (const s of [-1, 1]) {
+      quad(v(a, s * a.w, .28), v(a, s * (a.w - .75), .28), v(b, s * b.w, .28), v(b, s * (b.w - .75), .28), k);
+      quad(v(a, s * (a.w - .75), .28), v(a, s * (a.w - .75), 0), v(b, s * (b.w - .75), .28), v(b, s * (b.w - .75), 0), RED2);
+      quad(v(a, s * a.w, .28), v(a, s * (a.w - .5), -1.7), v(b, s * b.w, .28), v(b, s * (b.w - .5), -1.7), (n >> 1) % 2 ? PINK : RED2);
+    }
   }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  g.add(new T.Mesh(geo, M.road));
-  const p = path[i0 + 4]; if (!p.gap) { const h = p.y - 1.2 - GY, q = box(1.8, h, 1.8, M.stone, p.x, GY + h / 2, p.z); q.rotation.y = p.yaw; g.add(q); }
-  for (let i = 0; i < 9; i++) {
-    const q = path[i0 + Math.floor(rnd(0, CH))], o = new T.Group(), k = rnd(.7, 1.5); put(o.position, q, pick([-1, 1]) * rnd(13, 80), GY);
-    o.add(mesh(G.trunk, M.trunk, 0, 1, 0), mesh(G.tree, pick([M.tree, M.tree2]), 0, 6, 0)); o.scale.setScalar(k); g.add(o);
+  const mk = (p, extra, m) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setAttribute(...extra); q.computeVertexNormals(); g.add(new T.Mesh(q, m)); return q; };
+  const geos = [mk(pos, ['color', new T.Float32BufferAttribute(col, 3)], M.road), mk(rp, ['uv', new T.Float32BufferAttribute(uv, 2)], M.cob)];
+  for (let i = 0; i < 9; i++) { // arbres sur îlots flottants
+    const q = path[i0 + Math.floor(rnd(0, CH))], o = new T.Group(), k = rnd(.8, 1.35), near = i < 4;
+    put(o.position, q, pick([-1, 1]) * (near ? rnd(q.w + 5.5, 19) : rnd(20, 70)), q.y - (near ? rnd(1.5, 4) : rnd(3, 11)));
+    const t = mesh(G.tree, pick([M.tree, M.tree2]), 0, 7, 0); t.scale.set(1.05, .85, 1.05); t.rotation.y = rnd(0, 6);
+    o.add(mesh(G.isle, M.grass, 0, 0, 0), mesh(G.soil, M.earth, 0, -1.5, 0), mesh(G.trunk, M.trunk, 0, 2.6, 0), t); o.scale.setScalar(k); g.add(o);
   }
-  if (Math.random() < .4) { // petite maison
-    const o = new T.Group(); put(o.position, path[i0 + 10], pick([-1, 1]) * rnd(18, 45), GY); o.rotation.y = rnd(0, 3);
-    const roof = mesh(new T.ConeGeometry(6, 4, 4), M.red, 0, 7, 0); roof.rotation.y = Math.PI / 4; o.add(box(8, 5, 8, M.white, 0, 2.5), roof, box(1.6, 3, .3, M.ink, 0, 1.5, 4)); g.add(o);
-  }
-  scene.add(g); return { c, g, geo };
+  scene.add(g); return { c, g, geo: { dispose() { geos.forEach(q => q.dispose()); } } };
 }
 function extend() {
   const c0 = Math.max(0, Math.floor(P.s / DS / CH) - 1), c1 = c0 + AHEAD;
@@ -219,8 +234,8 @@ function extend() {
   while (chunks[0].c < c0) { const k = chunks.shift(); scene.remove(k.g); k.geo.dispose(); }
   const cut = c0 * CH - base - 4; if (cut > 60) { path.splice(0, cut); base += cut; }
   for (const it of items) if (!it.g && it.s < (c1 + 1) * CH * DS) {
-    it.g = new T.Group(); it.body = build[it.type](); it.g.add(it.body); const p = at(it.s);
-    put(it.g.position, p, it.x, p.y + it.h); it.g.rotation.set(0, p.yaw, 0); if (it.type === 'boost') it.body.rotation.x = -Math.atan(p.slope); scene.add(it.g);
+    it.g = new T.Group(); it.body = build[it.type](it); it.g.add(it.body); const p = at(it.s);
+    put(it.g.position, p, it.x, p.y + it.h); it.g.rotation.set(0, p.yaw, 0); scene.add(it.g);
   }
   items = items.filter(it => { const keep = it.s > P.s - 14 && it.on !== null; if (!keep && it.g) { scene.remove(it.g); it.g.traverse(o => { if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose(); }); } return keep; });
 }
@@ -229,10 +244,10 @@ function extend() {
 const P = {}; let state = 'menu', steer = 0;
 function reset() {
   chunks?.forEach(k => { scene.remove(k.g); k.geo.dispose(); }); items?.forEach(i => i.g && scene.remove(i.g));
-  path = []; base = 0; chunks = []; items = []; gen = { x: 0, y: 0, z: 0, yaw: 0, w: 5.4 };
+  path = []; base = 0; chunks = []; items = []; gen = { x: 0, y: 0, z: 0, yaw: 0, w: 5.4, gate: V0 * GATE };
   path.push({ x: 0, y: 0, z: 0, yaw: 0, w: 5.4, gap: false, curv: 0 });
-  Object.assign(P, { s: 16, x: 0, vx: 0, y: 0, vy: 0, v: 14, ground: true, falling: false, air: 100, spare: 0, boost: 0, inv: 0, trick: null, pend: 0, combo: 0, slam: false,
-    score: 0, bolts: 0, tricks: 0, wrecks: 0, spin: 0, lean: 0, wob: 0, dead: 0, airT: 0, roll: 0 });
+  Object.assign(P, { s: 16, x: 0, vx: 0, y: 0, vy: 0, v: 14, ground: true, falling: false, time: TIME0, strong: 0, rings: 0, boost: 0, inv: 0, trick: null, pend: 0, combo: 0, slam: false,
+    score: 0, bolts: 0, tricks: 0, smashed: 0, spin: 0, lean: 0, wob: 0, dead: 0, airT: 0, roll: 0 });
   steer = 0; run(12); extend(); placeTyre(0); camSnap = true; hudDraw();
 }
 const NAMES = { flip: 'Salto avant', back: 'Salto arrière', left: 'Vrille gauche', right: 'Vrille droite' };
@@ -245,27 +260,21 @@ function trick(k) {
   P.trick = { k, t: 0 }; beep(420, .2, 'triangle', 900);
 }
 function slam() { if (state === 'play' && !P.ground && !P.falling && !P.trick) { P.slam = true; P.vy = -26; } }
-function hurt(n, why) {
-  P.air -= n; P.inv = 1.1; P.wob = 1; beep(120, .3, 'sawtooth', 50);
-  if (P.air <= 0) { P.air = 0; die(why); }
-}
-function die(why) {
-  if (P.dead) return; P.why = why;
-  if (P.spare > 0) { P.spare--; rescue(); return; }
-  P.dead = .001; beep(300, .8, 'sawtooth', 40);
-}
-function rescue() { // la roue de secours remet sur la piste
-  let s = P.s; while (at(s).gap || at(s + 8).gap) s += DS;
-  const p = at(s + 4);
-  Object.assign(P, { s: s + 4, x: 0, vx: 0, y: p.y + 4, vy: 0, ground: false, falling: false, air: Math.max(P.air, 70), inv: 2.5, trick: null, pend: 0, combo: 0, slam: false, v: V0 });
-  toast('Roue de secours\u00a0!'); beep(300, .4, 'square', 900);
+function hurt(k) { P.v *= k; P.inv = 1.1; P.wob = 1; beep(120, .3, 'sawtooth', 50); }
+function rescue() { // remet le pneu sur la piste, contre quelques secondes
+  let s = P.s + 4; while (at(s).gap || at(s + 6).gap || at(s - 3).gap) s += DS;
+  const p = at(s);
+  Object.assign(P, { s, x: 0, vx: 0, y: p.y + 4, vy: 0, ground: false, falling: false, airT: 0, inv: 1.8, trick: null, pend: 0, combo: 0, slam: false, boost: 0, v: V0 * .6, time: Math.max(0, P.time - FALL) });
+  toast('Tombé ! −' + FALL + ' s'); beep(300, .5, 'sawtooth', 60);
 }
 const tmp = new T.Vector3();
 function step(dt) {
-  if (P.dead) { P.dead += dt; if (P.falling || !P.ground) { P.vy -= GRAV * dt; P.y += P.vy * dt; P.s += P.v * dt * .5; } else { P.v *= 1 - 3 * dt; P.s += P.v * dt; } if (P.dead > 1.2) finish(); return; }
+  if (P.dead) { P.dead += dt; if (P.falling || !P.ground) { P.vy -= GRAV * dt; P.y += P.vy * dt; const q = at(P.s); if (!P.falling && !q.gap && P.y < q.y) { P.y = q.y; P.ground = true; } } else { P.v *= 1 - 3 * dt; P.s += P.v * dt; } if (P.dead > 1.3) finish(); return; }
+  P.time -= dt; if (P.time <= 0) { P.time = 0; P.dead = .001; toast('Temps écoulé !'); beep(300, .8, 'sawtooth', 40); return; }
+  if (P.time < 5.05 && Math.ceil(P.time) !== P.tick) { P.tick = Math.ceil(P.time); beep(660, .08, 'square', 660, .04); }
   const p0 = at(P.s), target = Math.min(VMAX, V0 + P.s / 130) + (P.boost > 0 ? VBOOST : 0) - (P.ground ? p0.slope * 14 : 0);
   P.v += (target - P.v) * Math.min(1, dt * (P.boost > 0 ? 3 : 1.1));
-  P.boost = Math.max(0, P.boost - dt); P.inv = Math.max(0, P.inv - dt); P.wob = Math.max(0, P.wob - dt * 1.4);
+  P.boost = Math.max(0, P.boost - dt); P.strong = Math.max(0, P.strong - dt); P.inv = Math.max(0, P.inv - dt); P.wob = Math.max(0, P.wob - dt * 1.4);
   // latéral : direction + force centrifuge (plus on va vite, plus le pneu part vers l'extérieur)
   const grip = P.ground ? 1 : .45;
   P.vx += (steer * 62 * grip + (P.ground ? p0.curv * Math.min(P.v * P.v, 1700) * .55 : 0) - P.vx * 4.6 * grip) * dt;
@@ -282,64 +291,66 @@ function step(dt) {
       if (over || P.y < p.y - 1.4) { if (P.y < p.y - 1.4 || !p.gap) P.falling = true; }
       else land(p);
     }
-    if (P.falling && P.y < p.y - 9) { die('Tombé de la piste\u00a0!'); if (!P.dead) return; }
+    if (P.falling && P.y < p.y - 9) { rescue(); return; }
   }
   if (P.trick) {
     P.trick.t += dt / .46;
     if (P.trick.t >= 1) { P.combo++; P.tricks++; P.pend += 150 * P.combo; toast(NAMES[P.trick.k] + (P.combo > 1 ? ' ×' + P.combo : '')); P.trick = null; }
   }
-  P.air -= LEAK * dt; if (P.air <= 0) { P.air = 0; die('À plat\u00a0!'); }
   P.score += P.v * dt;
   for (const it of items) {
     if (!it.on || !it.g) continue;
     if (it.moving) { it.x = clamp(it.x0 + Math.sin(P.s / 16 + it.ph) * 2.6, -p.w + 1, p.w - 1); const q = at(it.s); put(it.g.position, q, it.x, q.y); }
     const ds = it.s - P.s; if (ds > 3 || ds < -2) continue;
     const dx = Math.abs(it.x - P.x), dy = P.y - (at(it.s).y + it.h), near = Math.abs(ds) < 1.5;
-    if (it.type === 'wreck') {
+    if (it.type === 'totem') {
       if (Math.abs(ds) < 1.6 && dx < 1.65 && Math.abs(dy) < 1.7) {
-        if (P.boost > 0 || P.slam) { P.wrecks++; P.score += 200; smash(it); toast('Écrabouillé ! +200'); }
-        else if (P.inv <= 0) { smash(it); P.v *= .45; toast('Aïe\u00a0!'); hurt(HIT, 'Crevé par une épave\u00a0!'); if (P.dead) return; }
+        if (P.boost > 0 || P.strong > 0 || P.slam) { P.smashed++; P.score += 200; smash(it); toast('Écrabouillé ! +200'); }
+        else if (P.inv <= 0) { smash(it); toast('Aïe\u00a0!'); hurt(.15); }
       } else if (ds < -1.7 && !it.passed && dx < 1.6 && dy >= 1.7) { it.passed = true; P.score += 75; toast('Par-dessus ! +75'); }
+    } else if (it.type === 'gate') {
+      if (ds < 0) { it.on = false; const b = Math.round(lerp(BONUS0, BONUS1, clamp(P.s / 7000, 0, 1))); P.time += b; toast('+' + b + ' secondes'); beep(520, .5, 'triangle', 1560); }
+    } else if (it.type === 'ring') {
+      if (ds < 0) { it.on = false; if (Math.hypot(P.x - it.x, dy + R) < 2.75) { P.rings++; P.score += 250; P.time += 1; toast('Dans l’anneau\u00a0! +250'); beep(700, .35, 'triangle', 1700); burst(tyre.position, 0xffc93a, 12, 8); } }
     } else if (near && it.type !== 'sign') {
-      if (it.type === 'boost') { if (dx < 1.6 && dy < .7) { it.on = false; P.boost = 2.3; toast('Turbo\u00a0!'); beep(200, .5, 'sawtooth', 900); } }
-      else if (dx < 1.5 && Math.abs(dy) < 2) take(it);
+      if (dx < 1.6 && Math.abs(dy) < 2) take(it);
     }
   }
 }
 function land(p) {
   P.y = p.y; P.ground = true; P.falling = false;
-  if (P.trick && P.trick.t < .72) { toast('Figure ratée\u00a0!'); P.pend = 0; hurt(16, 'Figure ratée\u00a0!'); }
+  if (P.trick && P.trick.t < .72) { toast('Figure ratée\u00a0!'); P.pend = 0; hurt(.5); }
   else if (P.pend) { P.score += P.pend; toast('Réception ! +' + P.pend); beep(520, .25, 'square', 1040); }
   if (P.airT > .4) { P.squash = 1; put(tmp, p, P.x, P.y + .1); burst(tmp, 0xd9c9ec, 6, 4); }
-  if (P.slam) for (const it of items) if (it.type === 'wreck' && it.on && it.g && it.s - P.s > -2 && it.s - P.s < 6 && Math.abs(it.x - P.x) < 3.5) { smash(it); P.wrecks++; P.score += 200; toast('Écrabouillé ! +200'); }
+  if (P.slam) for (const it of items) if (it.type === 'totem' && it.on && it.g && it.s - P.s > -2 && it.s - P.s < 6 && Math.abs(it.x - P.x) < 3.5) { smash(it); P.smashed++; P.score += 200; toast('Écrabouillé ! +200'); }
   P.trick = null; P.pend = 0; P.combo = 0; P.slam = false;
 }
-function smash(it) { it.on = null; it.g.visible = false; tmp.copy(it.g.position); tmp.y += 1; burst(tmp, 0xb5552a, 12, 10); burst(tmp, 0xffc81a, 6, 9); beep(90, .3, 'square', 40); }
+function smash(it) { it.on = null; it.g.visible = false; tmp.copy(it.g.position); tmp.y += 1; burst(tmp, 0xe0182c, 12, 10); burst(tmp, 0xffc81a, 6, 9); beep(90, .3, 'square', 40); }
 function take(it) {
   it.on = null; it.g.visible = false; tmp.copy(it.g.position); tmp.y += 1;
   if (it.type === 'bolt') { P.bolts++; P.score += 10; burst(tmp, 0xffc81a, 4, 4); beep(880, .09, 'square', 1200, .04); }
-  if (it.type === 'pump') { P.air = Math.min(100, P.air + PUMP); burst(tmp, 0x1f8fe0, 8, 5); toast('Regonflé\u00a0!'); beep(300, .25, 'sine', 800); }
-  if (it.type === 'spare') { P.spare = Math.min(2, P.spare + 1); toast('Roue de secours en stock'); beep(440, .4, 'triangle', 1320); }
+  if (it.type === 'boost') { P.boost = 2.3; burst(tmp, 0x4fd81e, 10, 7); toast('Turbo\u00a0!'); beep(200, .5, 'sawtooth', 900); }
+  if (it.type === 'pump') { P.strong = STRONG; burst(tmp, 0x1f8fe0, 8, 5); toast('Pneu géant\u00a0!'); beep(200, .4, 'sine', 800); }
 }
 function finish() {
   state = 'end'; const sc = Math.round(P.score), b = store.get('best', 0); if (sc > b) store.set('best', sc);
-  $('why').textContent = P.why; $('total').textContent = sc.toLocaleString('fr');
+   $('total').textContent = sc.toLocaleString('fr');
   $('best').textContent = sc > b ? 'Nouveau record\u00a0!' : 'Record : ' + b.toLocaleString('fr');
-  $('stats').innerHTML = [['Distance', Math.round(P.s - 16) + ' m'], ['Boulons', P.bolts], ['Figures', P.tricks], ['Épaves écrabouillées', P.wrecks]].map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+  $('stats').innerHTML = [['Distance', Math.round(P.s - 16) + ' m'], ['Boulons', P.bolts], ['Figures', P.tricks], ['Anneaux', P.rings], ['Totems écrabouillés', P.smashed]].map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
   $('hud').hidden = true; $('end').hidden = false; $('again').focus({ preventScroll: true });
 }
 
 // ───────── Affichage ─────────
 let camSnap = true, camYaw = 0, time = 0; const camP = new T.Vector3(), look = new T.Vector3();
 function placeTyre(dt) {
-  const p = at(P.s), flat = 1 - P.air / 100;
+  const p = at(P.s), big = P.strong > 0 ? 1 + .4 * Math.min(1, P.strong * 2) : 1; P.big = lerp(P.big || 1, big, Math.min(1, dt * 8));
   P.squash = Math.max(0, (P.squash || 0) - dt * 5);
-  const sq = 1 - flat * .13 - P.squash * .2;
-  put(tyre.position, p, P.x, P.y + R * sq);
+  const sq = 1 - P.squash * .2;
+  put(tyre.position, p, P.x, P.y + R * sq * P.big);
   P.lean += (clamp(P.vx * .045, -.6, .6) - P.lean) * Math.min(1, dt * 9);
   tyre.rotation.set(0, p.yaw - P.vx * .025, 0);
   P.spin += P.v * dt / R; spinG.rotation.y = -P.spin;
-  trickG.scale.set(1 + (1 - sq) * .8, sq, 1); trickG.rotation.set(0, 0, P.lean + Math.sin(time * 28) * P.wob * .3);
+  trickG.scale.set((1 + (1 - sq) * .8) * P.big, sq * P.big, P.big); trickG.rotation.set(0, 0, P.lean + Math.sin(time * 28) * P.wob * .3);
   if (P.trick) {
     const e = P.trick.t * P.trick.t * (3 - 2 * P.trick.t) * 6.283, k = P.trick.k;
     // un pneu tourne déjà sur lui-même : les saltos se font par le côté, les vrilles à plat
@@ -364,12 +375,11 @@ function placeCam(dt) {
   const q = at(P.s + 11); put(look, q, lat * .8, 0); look.y = lerp(p.y, q.y, .6) + .9; cam.lookAt(look);
   const f = (tall ? 70 : 58) + (P.boost > 0 && !calm ? 12 : 0); cam.fov = camSnap ? f : lerp(cam.fov, f, dt * 4 > 1 ? 1 : dt * 4); cam.updateProjectionMatrix(); camSnap = false;
 }
-let hs = -1;
+let hs = -1, ht = -1;
 function hudDraw() {
   const sc = Math.round(P.score); if (sc !== hs) { $('score').textContent = sc.toLocaleString('fr'); hs = sc; }
-  $('dist').textContent = Math.max(0, Math.round(P.s - 16)) + ' m';
-  $('air').firstElementChild.firstElementChild.style.width = P.air + '%'; $('air').className = P.air < 35 ? 'low' : '';
-  $('spare').textContent = 'Pression' + (P.spare ? ' · secours × ' + P.spare : '');
+  $('dist').textContent = Math.max(0, Math.round(P.s - 16)).toLocaleString('fr');
+  const t = Math.ceil(P.time); if (t !== ht) { $('time').textContent = ht = t; $('time').className = t <= 5 ? 'num low' : 'num'; }
 }
 let toastT; function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 750); }
 
@@ -384,7 +394,7 @@ function frame(now) {
   placeTyre(state === 'menu' ? 0 : dt);
   if (state === 'menu') spinG.rotation.y = calm ? 0 : -time * 3;
   placeCam(dt); far.position.set(tyre.position.x, 0, tyre.position.z);
-  for (const it of items) if (it.g && 'bolt pump spare'.includes(it.type)) it.body.rotation.y = time * 3 + it.s; else if (it.type === 'wreck' && it.g) it.body.rotation.z = Math.sin(time * 9 + it.ph) * .05;
+  for (const it of items) if (it.g && 'bolt pump'.includes(it.type)) it.body.rotation.y = time * 3 + it.s; else if (it.type === 'totem' && it.g) it.body.rotation.z = Math.sin(time * 9 + it.ph) * .05;
   for (const b of bits) if (b.visible) { const u = b.userData; u.t -= dt; u.v.y -= 16 * dt; b.position.addScaledVector(u.v, dt); b.scale.setScalar(Math.max(.01, u.t * 1.6)); b.rotation.x += dt * 9; if (u.t <= 0) b.visible = false; }
   renderer.render(scene, cam);
 }
@@ -444,9 +454,9 @@ async function askTilt() {
 }
 const HELP = {
   touch: matchMedia('(pointer:coarse)').matches
-    ? 'Glisse le doigt pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser une épave.'
-    : 'Flèches pour diriger, espace pour sauter. En l’air : haut, espace ou X pour une figure, bas pour écraser une épave.',
-  tilt: 'Penche le téléphone pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser une épave.'
+    ? 'Glisse le doigt pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser un totem.'
+    : 'Flèches pour diriger, espace pour sauter. En l’air : haut, espace ou X pour une figure, bas pour écraser un totem.',
+  tilt: 'Penche le téléphone pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser un totem.'
 };
 function showMode(msg) { document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); $('help').textContent = msg || HELP[mode]; }
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
