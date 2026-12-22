@@ -120,3 +120,10 @@ sur une clé USB en FAT32, dossier `medianav-interface` (`interface.sh`). Seule 
 Le volume passe par D-Bus : `org.genivi.audiomanager`, méthode `SetVolumeSource`
 (source 513 = radio FM, puis le niveau). `Essai-Volume4.bat` envoie cette commande une fois
 après un démarrage temporaire (`volume4.sh`) ; rien n'est installé.
+
+## Thème et volume au démarrage
+
+- `Installer-Theme.bat` / `Retirer-Theme.bat` : pose le thème sombre (2 294 images) sur p3 et p7, ou remet les images d'origine depuis p2 et p6. `theme.tar.gz` doit être à la racine d'une clé USB. Il est fabriqué par `theme/theme.py` puis `theme/paquet.py` et n'est pas dans le dépôt, car il dérive d'images LG/Renault.
+- `Installer-Volume4.bat` / `Retirer-Volume4.bat` : service `volume-demarrage` sur p3. Il envoie `SetVolumeSource 513 4` juste après la remise en place de l'ancien volume (vers 25 s, dernière source remise : 518). La radio et CarPlay partagent la source 513.
+- p2 et p6 ne sont jamais modifiées. Le fichier `.mnd-theme` indique à `Reparer.bat` que p3 et p7 diffèrent normalement de p2 et p6.
+- Une mise à jour officielle efface probablement le thème et le réglage du volume.

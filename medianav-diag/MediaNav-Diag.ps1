@@ -1,8 +1,9 @@
-﻿# Diagnostic Media Nav par le port série. Sans -Reparer, n'écrit rien sur l'eMMC
+﻿# Diagnostic Media Nav par le port série. Avec les options de lecture, n'écrit rien sur l'eMMC
+# (-Theme, -SansTheme, -VolumeFixe et -SansVolumeFixe écrivent aussi, uniquement sur p3 et p7.)
 # (-TestP2, -CarPlay, -Volume, -Volume4 et -Interface démarrent l'appareil normalement, et il écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [switch]$Volume4, [switch]$Interface, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
+      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [switch]$Volume4, [switch]$Interface, [switch]$Theme, [switch]$SansTheme, [switch]$VolumeFixe, [switch]$SansVolumeFixe, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -189,6 +190,10 @@ try {
     elseif ($Volume) { Write-Host '=== Recherche du réglage de volume (lecture seule) ===' -ForegroundColor Cyan }
     elseif ($Volume4) { Write-Host '=== Essai temporaire du volume 4 au démarrage ===' -ForegroundColor Cyan }
     elseif ($Interface) { Write-Host '=== Copie de l''interface sur une clé USB ===' -ForegroundColor Cyan }
+    elseif ($Theme) { Write-Host '=== Installation du nouveau thème ===' -ForegroundColor Cyan }
+    elseif ($SansTheme) { Write-Host '=== Retour à l''interface d''origine ===' -ForegroundColor Cyan }
+    elseif ($VolumeFixe) { Write-Host '=== Volume 4 à chaque démarrage : installation ===' -ForegroundColor Cyan }
+    elseif ($SansVolumeFixe) { Write-Host '=== Volume 4 à chaque démarrage : retrait ===' -ForegroundColor Cyan }
     else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
     $nom = 'mnd.sh'
     if ($Reparer) { $nom = 'copie.sh' }
@@ -196,6 +201,12 @@ try {
     if ($Volume) { $nom = 'volume.sh' }
     if ($Volume4) { $nom = 'volume4.sh' }
     if ($Interface) { $nom = 'interface.sh' }
+    $act = ''
+    if ($Theme) { $act = 'poser' }
+    if ($SansTheme) { $act = 'retirer' }
+    if ($VolumeFixe) { $act = 'volume' }
+    if ($SansVolumeFixe) { $act = 'sansvolume' }
+    if ($act) { $nom = 'poser.sh' }
     $source = Join-Path $PSScriptRoot $nom
     if (-not (Test-Path $source)) { throw "$nom doit être dans le même dossier que ce programme (extraire tout le ZIP)." }
     $texte = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
@@ -218,6 +229,19 @@ try {
         Write-Host 'p2 et p6 ne sont pas modifiées. Il ne faudra couper ni le courant ni le PC.' -ForegroundColor Yellow
         if (-not $Accord) { $Accord = Read-Host 'Tape OUI pour réparer' }
         if ($Accord -cne 'OUI') { throw "Réparation annulée : rien n'a été écrit." }
+    }
+
+    $somme = ''
+    if ($Theme) {
+        $archive = Join-Path $PSScriptRoot 'theme.tar.gz'
+        if (-not (Test-Path $archive)) { throw 'theme.tar.gz doit être dans le même dossier que ce programme (extraire tout le ZIP).' }
+        $somme = (Get-FileHash -Algorithm MD5 $archive).Hash.ToLower()
+        Write-Host 'Avant de continuer, copie le fichier theme.tar.gz sur une clé USB (pas dans un dossier).' -ForegroundColor Yellow
+    }
+    if ($act) {
+        Write-Host 'Seul le système principal sera modifié. La copie de secours reste intacte.' -ForegroundColor Yellow
+        if (-not $Accord) { $Accord = Read-Host 'Tape OUI pour continuer' }
+        if ($Accord -cne 'OUI') { throw "Annulé : rien n'a été écrit." }
     }
 
     $serie = New-Object IO.Ports.SerialPort $Port, $Vitesse, 'None', 8, 'One'
@@ -376,6 +400,32 @@ try {
         if (-not $fini) { throw 'La copie ne s''est pas terminée en 20 minutes.' }
         Write-Host 'TERMINÉ. Retire la clé et branche-la sur le PC.' -ForegroundColor Green
         Write-Host 'Envoie d''abord 0-liste.txt et 1-textes.tar.gz (dossier medianav-interface).'
+        $code = 0
+        return
+    }
+    if ($act) {
+        $script:tampon = ''
+        $serie.Write("umount /proc; ACT=$act H=$somme sh /dev/poser.sh < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
+        Write-Host "L'autoradio démarre normalement. S'il demande le code antivol, saisis-le."
+        if ($Theme) { Write-Host 'Attends la consigne avant de brancher la clé USB.' }
+        if (-not (Suivre { $script:tampon -match 'MND (PRET|ERREUR [^\r\n]+)[\r\n]' } 300)) { throw "Le programme n'a pas démarré sur l'autoradio. Rien n'a été écrit." }
+        if ($script:tampon -match 'MND ERREUR ([^\r\n]+)') { throw "$($Matches[1])." }
+        if ($Theme) { Write-Host 'Branche maintenant la clé USB en façade.' -ForegroundColor Yellow }
+        Write-Host 'Ne coupe pas le courant avant le message vert.' -ForegroundColor Yellow
+        $script:vus = @{}
+        $fini = Suivre {
+            foreach ($m in [regex]::Matches($script:tampon, 'MND etape : ([^\r\n]+)[\r\n]')) {
+                $l = $m.Groups[1].Value
+                if (-not $script:vus[$l]) { $script:vus[$l] = $true; Write-Host "  $l" }
+            }
+            $script:tampon -match 'MND (REUSSI|INUTILE|ERREUR [^\r\n]+)[\r\n]'
+        } 900
+        if ($script:tampon -match 'MND ERREUR ([^\r\n]+)') { throw "$($Matches[1]). La copie de secours est intacte." }
+        if (-not $fini) { throw 'Pas de réponse finale en 15 minutes. La copie de secours est intacte.' }
+        if ($script:tampon -match 'MND INUTILE') { Write-Host 'L''interface d''origine est déjà en place.' -ForegroundColor Green }
+        else { Write-Host 'TERMINÉ ET VÉRIFIÉ.' -ForegroundColor Green }
+        if ($Theme) { Write-Host 'Retire la clé USB.' -ForegroundColor Green }
+        Write-Host 'Coupe l''alimentation 5 secondes, puis rallume.' -ForegroundColor Green
         $code = 0
         return
     }

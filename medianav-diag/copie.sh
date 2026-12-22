@@ -26,11 +26,12 @@ check() {
   case ",$mo," in *,rw,*) die "$1 est montee en ecriture";; esac
 }
 count() {
-  NF=0
+  NF=0; TH=
   if isroot $1; then NF=$(find / -xdev -type f | wc -l); NF=$((NF)); return; fi
   [ -d $T.m ] || mkdir $T.m || die "mkdir"
   mount -t ext4 -o ro,noload $1 $T.m 2> /dev/null || return
   NF=$(find $T.m -xdev -type f | wc -l); NF=$((NF))
+  [ -f $T.m/.mnd-theme ] && TH=1
   umount $T.m || die "$1 reste montee"
 }
 sleep $A
@@ -46,7 +47,8 @@ for x in $PAIRS; do
   count $s; ns=$NF; count $d; nd=$NF
   say "$s : $ns fichiers, $d : $nd fichiers"
   [ $ns -ge 50 ] || die "$s ne semble pas complete"
-  if [ $nd -ge $ns ]; then
+  # .mnd-theme : la copie contient notre theme, elle differe donc normalement
+  if [ $nd -ge $ns ] && [ -z "$TH" ]; then
     [ "$(sum $s)" = "$(sum $d)" ] || die "$d semble complete mais differe de $s"
   else
     todo="$todo $x"
