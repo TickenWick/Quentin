@@ -1,8 +1,8 @@
 ﻿# Diagnostic Media Nav par le port série. Sans -Reparer, n'écrit rien sur l'eMMC
-# (-TestP2 et -CarPlay démarrent l'appareil normalement, et il écrit alors ses propres données).
+# (-TestP2, -CarPlay et -Volume démarrent l'appareil normalement, et il écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
+      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -161,6 +161,24 @@ function DemarrerP2([string]$racine = '/dev/mmcblk0p2 rootwait ro init=/bin/sh')
     throw "p2 n'a pas démarré. Éteins l'autoradio, puis relance ce programme."
 }
 
+function EntreeAppuyee {
+    $oui = $false
+    try { while ([Console]::KeyAvailable) { if ([Console]::ReadKey($true).Key -eq 'Enter') { $oui = $true } } } catch { }
+    return $oui
+}
+
+# Lit le port jusqu'à la condition ; faux si le délai est dépassé
+function Suivre([scriptblock]$condition, [int]$secondes) {
+    $fin = (Get-Date).AddSeconds($secondes)
+    while ((Get-Date) -lt $fin) {
+        if (-not (Lire)) { Start-Sleep -Milliseconds 20 }
+        if ($script:tampon -match 'U-Boot 20\d\d') { throw "L'autoradio a redémarré pendant l'enregistrement." }
+        if (& $condition) { return $true }
+        if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
+    }
+    return $false
+}
+
 $script:env_uboot = ''
 $serie = $null
 $code = 1
@@ -168,10 +186,12 @@ try {
     if ($TestP2) { Write-Host '=== Test de démarrage sur p2 (temporaire) ===' -ForegroundColor Cyan }
     elseif ($Reparer) { Write-Host '=== Réparation : copie du système sain (p2, p6) vers p3 et p7 ===' -ForegroundColor Cyan }
     elseif ($CarPlay) { Write-Host '=== Enregistrement d''une coupure CarPlay ===' -ForegroundColor Cyan }
+    elseif ($Volume) { Write-Host '=== Recherche du réglage de volume (lecture seule) ===' -ForegroundColor Cyan }
     else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
     $nom = 'mnd.sh'
     if ($Reparer) { $nom = 'copie.sh' }
     if ($CarPlay) { $nom = 'carplay.sh' }
+    if ($Volume) { $nom = 'volume.sh' }
     $source = Join-Path $PSScriptRoot $nom
     if (-not (Test-Path $source)) { throw "$nom doit être dans le même dossier que ce programme (extraire tout le ZIP)." }
     $texte = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
@@ -318,9 +338,7 @@ try {
             }
             if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
             if ($pret -and -not $marque) {
-                $touche = $false
-                try { while ([Console]::KeyAvailable) { if ([Console]::ReadKey($true).Key -eq 'Enter') { $touche = $true } } } catch { }
-                if ($touche) {
+                if (EntreeAppuyee) {
                     $marque = $true
                     [void]$journal.Append("`n##### COUPURE SIGNALÉE $(Get-Date -Format HH:mm:ss) #####`n")
                     Write-Host "Coupure notée. Encore $Apres secondes, ne touche à rien."
@@ -330,6 +348,30 @@ try {
         }
         if (-not $pret) { throw "L'enregistrement n'a pas démarré." }
         if (-not $marque) { Write-Host 'Aucune coupure signalée pendant le test.' }
+        Write-Host 'TERMINÉ. Tu peux couper l''alimentation, puis rallumer.' -ForegroundColor Green
+        $code = 0
+        return
+    }
+    if ($Volume) {
+        $script:tampon = ''
+        $serie.Write("umount /proc; sh /dev/volume.sh < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
+        Write-Host "L'autoradio démarre normalement. S'il demande le code antivol, saisis-le."
+        Write-Host 'Attends la première consigne (2 à 5 minutes), sans toucher au volume.'
+        if (-not (Suivre { $script:tampon.Contains('MND PRET') } 480)) { throw "La recherche n'a pas démarré." }
+        $etapes = 'Lance la radio FM, puis mets le volume à 5', 'Mets le volume à 12', 'Mets le volume à 7',
+                  'Éteins l''autoradio avec son bouton, attends 10 secondes, rallume-le avec le même bouton'
+        [void](EntreeAppuyee)
+        for ($k = 0; $k -lt $etapes.Count; $k++) {
+            [void]$journal.Append("`n##### DÉBUT ÉTAPE $($k + 1) : $($etapes[$k]) #####`n")
+            Write-Host ''
+            Write-Host "ÉTAPE $($k + 1) sur $($etapes.Count) : $($etapes[$k])." -ForegroundColor Yellow
+            Write-Host 'Puis appuie sur Entrée ICI, sur le PC.'
+            if (-not (Suivre { EntreeAppuyee } 300)) { throw "Pas de réponse à l'étape $($k + 1)." }
+            Write-Host 'Enregistrement, ne touche à rien pendant 10 secondes...'
+            [void](Suivre { $false } 10)
+            [void]$journal.Append("`n##### FIN ÉTAPE $($k + 1) #####`n")
+        }
+        Write-Host ''
         Write-Host 'TERMINÉ. Tu peux couper l''alimentation, puis rallumer.' -ForegroundColor Green
         $code = 0
         return
@@ -364,7 +406,7 @@ try {
     Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
 } finally {
     if ($serie -and $serie.IsOpen) { $serie.Close() }
-    if (($code -ne 0 -or $Reparer -or $CarPlay) -and $journal.Length -gt 0) {
+    if (($code -ne 0 -or $Reparer -or $CarPlay -or $Volume) -and $journal.Length -gt 0) {
         $trace = Join-Path $Dossier ('journal-serie-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
         [IO.File]::WriteAllText($trace, $journal.ToString())
         Write-Host "Envoie ce fichier : $trace" -ForegroundColor Cyan

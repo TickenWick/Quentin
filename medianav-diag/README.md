@@ -106,3 +106,8 @@ sh /dev/mnd.sh backup /dev/usb
 `Test-CarPlay.bat` démarre p2 temporairement et enregistre le journal système, l'état
 USB et les processus CarPlay (`carplay.sh`) pendant 25 minutes au plus. Appuyer sur Entrée
 sur le PC au moment de la coupure. Le script n'écrit rien sur l'eMMC.
+
+## Volume au démarrage
+
+`Cherche-Volume.bat` démarre p2 temporairement, fait changer le volume à la main et relève
+les fichiers et messages qui changent (`volume.sh`). Le script ne modifie aucun réglage.
