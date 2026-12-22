@@ -71,33 +71,31 @@ case $ACT in
     echo theme > $R/.mnd-theme && mkdir -p $W/multi-user.target.wants || die "ecriture impossible"
     cat > $R/etc/$V.sh << 'FINSCRIPT' || die "ecriture impossible"
 #!/bin/sh
-# Installe sur p3 par poser.sh : met le volume a N apres chaque demarrage.
-# L'accueil puis les reglages remettent l'ancien volume vers 25 s (source 513
-# d'abord, 518 en dernier) ; on passe juste apres. Radio et CarPlay = source 513.
+# Installe sur p3 par poser.sh : volume N a chaque demarrage.
+# Le programme du bouton (AppVCA) lit le volume enregistre vers 24 s : on change
+# cette valeur avant lui. Radio et CarPlay partagent la source 513.
 N=4
-AM=org.genivi.audiomanager
-OB=/org/genivi/audiomanager/commandinterface
 F=${F:-/run/volume-demarrage.log}
-am() { m=$1; shift; dbus-send --system --print-reply --reply-timeout=3000 --dest=$AM $OB $AM.commandinterface.$m "$@" 2>&1; }
-dernier() { grep -A1 'uint16 513' $F | grep int16 | grep -v uint16 | tail -n 1 | sed 's/.*int16 //'; }
+bus() { dbus-send --system --print-reply --reply-timeout=3000 "$@" 2>&1 | grep -q '^method return'; }
+regle() { bus --dest=com.lge.SettingService /com/lge/SettingService com.lge.SettingService.setData uint32:0 string:ST_AUDIO_SOUND_AUDIO string:$N uint32:0; }
 k=0
-until am GetListMainSources | grep -q '^method return'; do
+until regle; do
   sleep 1; k=$((k+1)); [ $k -lt 60 ] || exit 1
 done
+# secours : si l'ancien volume est quand meme remis, on corrige une fois
+AM=org.genivi.audiomanager
 dbus-monitor --system "type='method_call',interface='$AM.commandinterface',member='SetVolumeSource'" > $F 2> /dev/null &
 p=$!
 k=0
-until grep -q 'uint16 518' $F; do
+until grep -A1 'uint16 513' $F | grep -q '  int16'; do
   sleep 1; k=$((k+1)); [ $k -lt 60 ] || break
 done
-v=$(dernier)
-am SetVolumeSource uint16:513 int16:$N > /dev/null
-# si une remise en place tardive de l'ancien volume arrive, on corrige une fois
-k=0
-while [ $k -lt 8 ]; do
-  sleep 1; k=$((k+1))
-  [ -n "$v" ] && [ "$v" != $N ] && [ "$(dernier)" = "$v" ] && { am SetVolumeSource uint16:513 int16:$N > /dev/null; break; }
-done
+v=$(grep -A1 'uint16 513' $F | grep '  int16' | head -n 1 | sed 's/.*int16 //')
+if [ "$v" != $N ]; then
+  sleep 3
+  regle
+  bus --dest=$AM /org/genivi/audiomanager/commandinterface $AM.commandinterface.SetVolumeSource uint16:513 int16:$N
+fi
 kill $p
 FINSCRIPT
     cat > $W/$V.service << 'FINSERVICE' || die "ecriture impossible"

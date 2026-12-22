@@ -124,7 +124,7 @@ après un démarrage temporaire (`controle-volume.sh`) ; rien n'est installé.
 ## Thème et volume au démarrage
 
 - `Installer-Theme.bat` / `Retirer-Theme.bat` : pose le thème sombre (2 294 images) sur p3 et p7, ou remet les images d'origine depuis p2 et p6. `theme.tar.gz` doit être à la racine d'une clé USB. Il est fabriqué par `theme/theme.py` puis `theme/paquet.py` et n'est pas dans le dépôt, car il dérive d'images LG/Renault.
-- `Installer-Volume4.bat` / `Retirer-Volume4.bat` : service `volume-demarrage` sur p3. Il envoie `SetVolumeSource 513 4` juste après la remise en place de l'ancien volume (vers 25 s, dernière source remise : 518). La radio et CarPlay partagent la source 513.
+- `Installer-Volume4.bat` / `Retirer-Volume4.bat` : service `volume-demarrage` sur p3. Il appelle `com.lge.SettingService.setData(0, ST_AUDIO_SOUND_AUDIO, 4, 0)` avant qu'AppVCA, le programme du bouton, ne lise cette valeur (vers 24 s). `SetVolumeSource` seul ne suffit pas : AppVCA garde sa propre copie. La radio et CarPlay partagent la source 513.
 - p2 et p6 ne sont jamais modifiées. Le fichier `.mnd-theme` indique à `Reparer.bat` que p3 et p7 diffèrent normalement de p2 et p6.
 - Une mise à jour officielle efface probablement le thème et le réglage du volume.
 - `Controle-Volume.bat` : rejoue depuis p2 le réglage installé sur p3 et enregistre la messagerie D-Bus, sans rien installer.
