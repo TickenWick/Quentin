@@ -207,7 +207,7 @@ try {
     elseif ($Reparer) { Write-Host '=== Réparation : copie du système sain (p2, p6) vers p3 et p7 ===' -ForegroundColor Cyan }
     elseif ($CarPlay) { Write-Host '=== Enregistrement d''une coupure CarPlay ===' -ForegroundColor Cyan }
     elseif ($Volume) { Write-Host '=== Recherche du réglage de volume (lecture seule) ===' -ForegroundColor Cyan }
-    elseif ($Volume4) { Write-Host '=== Essai temporaire du volume 4 au démarrage ===' -ForegroundColor Cyan }
+    elseif ($Volume4) { Write-Host '=== Contrôle du volume au démarrage (n''installe rien) ===' -ForegroundColor Cyan }
     elseif ($Interface) { Write-Host '=== Copie de l''interface sur une clé USB ===' -ForegroundColor Cyan }
     elseif ($Theme) { Write-Host '=== Installation du nouveau thème ===' -ForegroundColor Cyan }
     elseif ($SansTheme) { Write-Host '=== Retour à l''interface d''origine ===' -ForegroundColor Cyan }
@@ -218,7 +218,7 @@ try {
     if ($Reparer) { $nom = 'copie.sh' }
     if ($CarPlay) { $nom = 'carplay.sh' }
     if ($Volume) { $nom = 'volume.sh' }
-    if ($Volume4) { $nom = 'volume4.sh' }
+    if ($Volume4) { $nom = 'controle-volume.sh' }
     if ($Interface) { $nom = 'interface.sh' }
     $act = ''
     if ($Theme) { $act = 'poser' }
@@ -460,8 +460,7 @@ try {
         if ($script:tampon -match 'MND ERREUR ([^\r\n]+)') { throw "$($Matches[1])." }
         $etapes = 'Lance la radio FM, puis mets le volume à 5', 'Mets le volume à 12', 'Mets le volume à 7'
         if ($Volume4) {
-            $etapes = 'Lance la radio FM. Tourne le volume d''un cran vers le haut et retiens le chiffre affiché',
-                      'Branche l''iPhone, lance de la musique dans CarPlay, puis tourne le volume d''un cran'
+            $etapes = @('Écoute la radio FM. Monte le volume d''UN cran et retiens le chiffre affiché')
         }
         [void](EntreeAppuyee)
         for ($k = 0; $k -lt $etapes.Count; $k++) {
@@ -471,7 +470,9 @@ try {
             Write-Host 'Puis appuie sur Entrée ICI, sur le PC.'
             if (-not (Suivre { EntreeAppuyee } 300)) { throw "Pas de réponse à l'étape $($k + 1)." }
             Write-Host 'Enregistrement, ne touche à rien pendant 10 secondes...'
-            [void](Suivre { $false } 10)
+            if ($Volume4) {
+                if (-not (Suivre { $script:tampon -match 'MND COMPLET[\r\n]' } 60)) { Write-Host 'Enregistrement incomplet, envoie quand même le fichier.' -ForegroundColor Yellow }
+            } else { [void](Suivre { $false } 10) }
             [void]$journal.Append("`n##### FIN ÉTAPE $($k + 1) #####`n")
         }
         Write-Host ''

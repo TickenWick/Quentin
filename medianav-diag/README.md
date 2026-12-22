@@ -118,8 +118,8 @@ les fichiers et messages qui changent (`volume.sh`). Le script ne modifie aucun 
 sur une clé USB en FAT32, dossier `medianav-interface` (`interface.sh`). Seule la clé est écrite.
 
 Le volume passe par D-Bus : `org.genivi.audiomanager`, méthode `SetVolumeSource`
-(source 513 = radio FM, puis le niveau). `Essai-Volume4.bat` envoie cette commande une fois
-après un démarrage temporaire (`volume4.sh`) ; rien n'est installé.
+(source 513 = radio FM, puis le niveau). `Controle-Volume.bat` envoie cette commande une fois
+après un démarrage temporaire (`controle-volume.sh`) ; rien n'est installé.
 
 ## Thème et volume au démarrage
 
@@ -127,3 +127,4 @@ après un démarrage temporaire (`volume4.sh`) ; rien n'est installé.
 - `Installer-Volume4.bat` / `Retirer-Volume4.bat` : service `volume-demarrage` sur p3. Il envoie `SetVolumeSource 513 4` juste après la remise en place de l'ancien volume (vers 25 s, dernière source remise : 518). La radio et CarPlay partagent la source 513.
 - p2 et p6 ne sont jamais modifiées. Le fichier `.mnd-theme` indique à `Reparer.bat` que p3 et p7 diffèrent normalement de p2 et p6.
 - Une mise à jour officielle efface probablement le thème et le réglage du volume.
+- `Controle-Volume.bat` : rejoue depuis p2 le réglage installé sur p3 et enregistre la messagerie D-Bus, sans rien installer.
