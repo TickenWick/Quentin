@@ -59,7 +59,23 @@ function Envoyer([string[]]$lignes, [string]$cible) {
     }
     $serie.Write([string][char]4)
     Write-Progress -Activity 'Envoi du script' -Completed
-    Start-Sleep -Milliseconds 500
+    Start-Sleep -Milliseconds 100
+}
+
+# Script compressé puis écrit en échappements printf : peu de lignes, car chaque ligne coûte
+# un aller-retour et l'appareil s'éteint si son système normal ne démarre pas vite.
+function Compacter([byte[]]$donnees) {
+    $m = New-Object IO.MemoryStream
+    $g = New-Object IO.Compression.GZipStream $m, ([IO.Compression.CompressionMode]::Compress)
+    $g.Write($donnees, 0, $donnees.Length)
+    $g.Dispose()
+    $l = New-Object Text.StringBuilder
+    foreach ($o in $m.ToArray()) {
+        if (($o -ge 48 -and $o -le 57) -or ($o -ge 65 -and $o -le 90) -or ($o -ge 97 -and $o -le 122)) { [void]$l.Append([char]$o) }
+        else { [void]$l.Append('\' + [Convert]::ToString([int]$o, 8).PadLeft(3, '0')) }
+        if ($l.Length -ge 1000) { $l.ToString(); [void]$l.Clear() }
+    }
+    if ($l.Length -gt 0) { $l.ToString() }
 }
 
 $script:invite = '(=>|U-Boot[^\r\n]{0,20}[>#])\s*$'
@@ -173,7 +189,10 @@ function Suivre([scriptblock]$condition, [int]$secondes) {
     $fin = (Get-Date).AddSeconds($secondes)
     while ((Get-Date) -lt $fin) {
         if (-not (Lire)) { Start-Sleep -Milliseconds 20 }
-        if ($script:tampon -match 'U-Boot 20\d\d') { throw "L'autoradio a redémarré pendant l'enregistrement." }
+        if ($script:tampon -match 'U-Boot 20\d\d') {
+            if ($act -and $journal.ToString() -notmatch 'MND etape : (prep|inst)') { throw "L'autoradio s'est éteint ou a redémarré trop tôt. Rien n'a été modifié : relance ce programme." }
+            throw "L'autoradio a redémarré pendant l'opération. Relance ce programme."
+        }
         if (& $condition) { return $true }
         if ($script:tampon.Length -gt 20000) { $script:tampon = $script:tampon.Substring(10000) }
     }
@@ -212,6 +231,8 @@ try {
     $texte = [IO.File]::ReadAllText($source).Replace("`r`n", "`n")
     $octets = [Text.Encoding]::ASCII.GetBytes($texte)
     $md5 = [BitConverter]::ToString([Security.Cryptography.MD5]::Create().ComputeHash($octets)).Replace('-', '').ToLower()
+
+    $lignes_script = @(Compacter $octets)
 
     if (-not $Port) {
         $ports = [IO.Ports.SerialPort]::GetPortNames()
@@ -295,7 +316,8 @@ try {
     $bon = $false
     for ($essai = 1; $essai -le 3 -and -not $bon; $essai++) {
         Write-Host "Envoi du script (essai $essai sur 3)..."
-        Envoyer ($texte.TrimEnd("`n").Split("`n")) "/dev/$nom"
+        Envoyer $lignes_script '/dev/mnd.z'
+        [void](Commande "while read -r l; do printf `"`$l`"; done < /dev/mnd.z | gzip -dc > /dev/$nom" 10)
         $bon = (Commande "md5sum /dev/$nom" 10).Contains($md5)
     }
     if (-not $bon) { throw 'Transfert non conforme (ou md5sum absent) : rien n''a été lancé.' }
