@@ -116,3 +116,7 @@ les fichiers et messages qui changent (`volume.sh`). Le script ne modifie aucun 
 
 `Copie-Interface.bat` démarre p2 temporairement et copie les écrans (QML) et les images
 sur une clé USB en FAT32, dossier `medianav-interface` (`interface.sh`). Seule la clé est écrite.
+
+Le volume passe par D-Bus : `org.genivi.audiomanager`, méthode `SetVolumeSource`
+(source 513 = radio FM, puis le niveau). `Essai-Volume4.bat` envoie cette commande une fois
+après un démarrage temporaire (`volume4.sh`) ; rien n'est installé.

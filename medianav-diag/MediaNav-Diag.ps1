@@ -1,8 +1,8 @@
 ﻿# Diagnostic Media Nav par le port série. Sans -Reparer, n'écrit rien sur l'eMMC
-# (-TestP2, -CarPlay, -Volume et -Interface démarrent l'appareil normalement, et il écrit alors ses propres données).
+# (-TestP2, -CarPlay, -Volume, -Volume4 et -Interface démarrent l'appareil normalement, et il écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [switch]$Interface, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
+      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [switch]$Volume4, [switch]$Interface, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -187,12 +187,14 @@ try {
     elseif ($Reparer) { Write-Host '=== Réparation : copie du système sain (p2, p6) vers p3 et p7 ===' -ForegroundColor Cyan }
     elseif ($CarPlay) { Write-Host '=== Enregistrement d''une coupure CarPlay ===' -ForegroundColor Cyan }
     elseif ($Volume) { Write-Host '=== Recherche du réglage de volume (lecture seule) ===' -ForegroundColor Cyan }
+    elseif ($Volume4) { Write-Host '=== Essai temporaire du volume 4 au démarrage ===' -ForegroundColor Cyan }
     elseif ($Interface) { Write-Host '=== Copie de l''interface sur une clé USB ===' -ForegroundColor Cyan }
     else { Write-Host '=== Diagnostic Media Nav (lecture seule) ===' -ForegroundColor Cyan }
     $nom = 'mnd.sh'
     if ($Reparer) { $nom = 'copie.sh' }
     if ($CarPlay) { $nom = 'carplay.sh' }
     if ($Volume) { $nom = 'volume.sh' }
+    if ($Volume4) { $nom = 'volume4.sh' }
     if ($Interface) { $nom = 'interface.sh' }
     $source = Join-Path $PSScriptRoot $nom
     if (-not (Test-Path $source)) { throw "$nom doit être dans le même dossier que ce programme (extraire tout le ZIP)." }
@@ -377,14 +379,18 @@ try {
         $code = 0
         return
     }
-    if ($Volume) {
+    if ($Volume -or $Volume4) {
         $script:tampon = ''
-        $serie.Write("umount /proc; sh /dev/volume.sh < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
+        $serie.Write("umount /proc; sh /dev/$nom < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
         Write-Host "L'autoradio démarre normalement. S'il demande le code antivol, saisis-le."
         Write-Host 'Attends la première consigne (2 à 5 minutes), sans toucher au volume.'
-        if (-not (Suivre { $script:tampon.Contains('MND PRET') } 480)) { throw "La recherche n'a pas démarré." }
-        $etapes = 'Lance la radio FM, puis mets le volume à 5', 'Mets le volume à 12', 'Mets le volume à 7',
-                  'Éteins l''autoradio avec son bouton, attends 10 secondes, rallume-le avec le même bouton'
+        if (-not (Suivre { $script:tampon -match 'MND (PRET|ERREUR [^\r\n]+)[\r\n]' } 480)) { throw "Le programme n'a pas démarré sur l'autoradio." }
+        if ($script:tampon -match 'MND ERREUR ([^\r\n]+)') { throw "$($Matches[1])." }
+        $etapes = 'Lance la radio FM, puis mets le volume à 5', 'Mets le volume à 12', 'Mets le volume à 7'
+        if ($Volume4) {
+            $etapes = 'Lance la radio FM. Tourne le volume d''un cran vers le haut et retiens le chiffre affiché',
+                      'Branche l''iPhone, lance de la musique dans CarPlay, puis tourne le volume d''un cran'
+        }
         [void](EntreeAppuyee)
         for ($k = 0; $k -lt $etapes.Count; $k++) {
             [void]$journal.Append("`n##### DÉBUT ÉTAPE $($k + 1) : $($etapes[$k]) #####`n")
@@ -431,7 +437,7 @@ try {
     Write-Host "ERREUR : $($_.Exception.Message)" -ForegroundColor Red
 } finally {
     if ($serie -and $serie.IsOpen) { $serie.Close() }
-    if (($code -ne 0 -or $Reparer -or $CarPlay -or $Volume) -and $journal.Length -gt 0) {
+    if (($code -ne 0 -or $Reparer -or $CarPlay -or $Volume -or $Volume4) -and $journal.Length -gt 0) {
         $trace = Join-Path $Dossier ('journal-serie-{0:yyyyMMdd-HHmmss}.txt' -f (Get-Date))
         [IO.File]::WriteAllText($trace, $journal.ToString())
         Write-Host "Envoie ce fichier : $trace" -ForegroundColor Cyan

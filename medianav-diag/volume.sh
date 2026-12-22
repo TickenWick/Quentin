@@ -5,7 +5,12 @@ trap '' HUP
 C=${C:-/dev/console}
 A=${A:-40}
 O=${O:-/dev/vol.old}
-D=${D:-/rw_data $(while read -r a b c; do case "$a" in /dev/mmcblk0p8|/dev/mmcblk0p9|/dev/mmcblk0p10) echo "$b";; esac; done < /proc/mounts)}
+if [ -z "$D" ]; then
+  D=/rw_data
+  while read -r a b c; do
+    if [ "$a" = /dev/mmcblk0p8 ] || [ "$a" = /dev/mmcblk0p9 ] || [ "$a" = /dev/mmcblk0p10 ]; then D="$D $b"; fi
+  done < /proc/mounts
+fi
 B=${B:-/app /etc /usr/bin /usr/lib/systemd /lib/systemd/system}
 NL='
 '
