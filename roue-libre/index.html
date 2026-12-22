@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Roue libre</title>
+<meta name="claude:search" content="Jeu de course 3D sans fin en français : on dirige un pneu fou sur une piste suspendue et sinueuse, on saute les trous, on fait des figures, on ramasse boulons, pompes et turbos et on évite des épaves grincheuses. Style coloré de collines d'Écosse. Hommage au jeu mobile Freewheelin' de 2012, aussi appelé runner ou endless runner.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Roue libre">
+<meta name="theme-color" content="#4cc3e8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#2a1840;--red:#f0342c;--yel:#ffd21f;--sky:#4cc3e8}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--sky);color:var(--ink);font:700 16px/1.4 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:0}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+h1,h2,.num,.big,#toast{font-family:"Lilita One",Impact,sans-serif;font-weight:400}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 6px #2a184099;
+  padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 14px calc(14px + env(safe-area-inset-left))}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#score{font-size:44px;line-height:1}
+#dist{font-size:18px}
+#pause{pointer-events:auto;width:46px;height:46px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+#pause i{width:16px;height:18px;border:solid #fff;border-width:0 5px}
+#air{width:min(210px,52vw);margin-top:10px}
+#air div{height:16px;border-radius:9px;background:#2a1840aa;border:3px solid var(--ink);overflow:hidden}
+#air b{display:block;height:100%;width:100%;background:var(--yel)}
+#air.low b{background:var(--red)}
+#air span{font-size:14px}
+#toast{position:fixed;left:0;right:0;top:27%;text-align:center;font-size:clamp(28px,8vw,48px);line-height:1.1;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;pointer-events:none;opacity:0;transition:opacity .25s}
+#toast.on{opacity:1;transition:none}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;text-align:center;overflow:auto;
+  padding:calc(20px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom))}
+.panel>*{flex:none}
+#menu h1{margin:0 0 auto;font-size:clamp(60px,19vw,124px);line-height:.86;color:var(--yel);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink);transform:rotate(-4deg)}
+.big{background:var(--red);color:#fff;font-size:30px;padding:12px 44px;border-radius:18px;border:4px solid var(--ink);box-shadow:0 6px 0 var(--ink)}
+.big:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
+.card{background:#fff;border:4px solid var(--ink);border-radius:20px;padding:14px 16px;width:min(440px,100%)}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button,.alt{flex:1;min-height:46px;border-radius:12px;background:#ece6f5;font-weight:900;padding:0 14px}
+.seg [aria-pressed=true]{background:var(--ink);color:#fff}
+.card p{margin:0;font-size:15px}
+#end,#stop{justify-content:center;background:#2a1840b3}
+#end h2,#stop h2{font-size:46px;line-height:1;margin:0;color:#fff}
+#total{font-size:64px;line-height:1.05;color:var(--red)}
+dl{display:grid;grid-template-columns:1fr auto;gap:2px 16px;text-align:left;margin:8px 0 0}
+dd{margin:0;font-weight:900}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Piste de jeu"></canvas>
+<div id="hud" hidden>
+  <div class="row"><div><div id="score" class="num">0</div><div id="dist" class="num">0 m</div></div>
+  <button id="pause" aria-label="Pause"><i></i></button></div>
+  <div id="air"><div><b></b></div><span id="spare"></span></div>
+</div>
+<div id="toast" aria-live="polite"></div>
+<section id="menu" class="panel">
+  <h1>Roue<br>libre</h1>
+  <div class="card">
+    <div class="seg" id="modes"><button data-m="touch">Doigt</button><button data-m="tilt">Inclinaison</button><button id="snd">Son : oui</button></div>
+    <p id="help"></p>
+  </div>
+  <button id="play" class="big" disabled>Chargement</button>
+</section>
+<section id="stop" class="panel" hidden><h2>Pause</h2><button id="resume" class="big">Reprendre</button><button id="quit" class="alt" style="flex:none">Menu</button></section>
+<section id="end" class="panel" hidden>
+  <h2 id="why"></h2>
+  <div class="card"><div id="total" class="num"></div><div id="best"></div><dl id="stats"></dl></div>
+  <button id="again" class="big">Rejouer</button><button id="home" class="alt" style="flex:none">Menu</button>
+</section>
+<script type="module" src="jeu.js"></script>
+</body>
+</html>

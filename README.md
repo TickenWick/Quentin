@@ -18,3 +18,16 @@ Pour réserver un mot aux niveaux moyen et difficile, ajoute sa réponse dans `H
 ## Installer sur iPhone
 
 Une fois le site en ligne (GitHub Pages), ouvre l'adresse dans Safari, puis Partager → « Sur l'écran d'accueil ». Le jeu s'ouvre alors en plein écran avec sa propre icône et fonctionne même sans connexion.
+
+# Roue libre (dossier `roue-libre/`)
+
+Jeu de course 3D sans fin où l'on dirige un pneu fou, inspiré de l'application mobile Freewheelin' (2012), disparue des magasins.
+Code, graphismes et sons sont entièrement refaits ; rien ne vient du jeu d'origine. Adresse une fois en ligne : `/roue-libre/`.
+
+- Doigt : glisser pour diriger, toucher pour sauter ; en l'air, balayer pour une figure, vers le bas pour écraser une épave
+- Inclinaison du téléphone au choix ; clavier : flèches, espace, X
+- Pression du pneu : elle baisse avec le temps et les chocs, les pompes la remontent
+- Turbo, boulons, roue de secours, tremplins, trous, virages et passages étroits ; difficulté croissante, record gardé sur l'appareil
+
+Les réglages (vitesse, gravité, saut, dégâts) sont en haut de `jeu.js`. En local, il faut un petit serveur : `python3 -m http.server`.
+Le moteur 3D est three.js r160 (licence MIT), fourni dans `three.module.min.js`.
