@@ -29,6 +29,7 @@ const cobble = paint(512, 512, c => {
   c.fillStyle = '#b9b7b4'; c.fillRect(0, 0, 512, 512);
   const cols = ['#8b8d90', '#7f8386', '#97979a', '#8a7f97', '#7a6f90', '#94808a', '#868a86'];
   for (let y = 0; y < 8; y++) { let x = y % 2 ? -30 : 0; const x0 = x; while (x < x0 + 512) { let w = 50 + Math.random() * 70; if (x0 + 512 - x - w < 45) w = x0 + 512 - x; for (const o of [0, 512]) { c.fillStyle = cols[(y * 5 + Math.round(x)) % 7]; c.beginPath(); c.roundRect(x + o + 4, y * 64 + 4, w - 8, 56, 11); c.fill(); c.fillStyle = '#ffffff1c'; c.beginPath(); c.roundRect(x + o + 8, y * 64 + 7, w - 18, 16, 8); c.fill(); } x += w; } }
+  for (const e of [0, 512]) for (let i = 0; i < 4; i++) { c.fillStyle = '#6d62b8d8'; c.beginPath(); c.ellipse(e, i * 128 + 64, 58, 60, 0, 0, 7); c.fill(); }
 });
 cobble.wrapS = cobble.wrapT = T.RepeatWrapping; cobble.anisotropy = 8;
 const cam = new T.PerspectiveCamera(62, 1, 0.1, 900);
@@ -56,7 +57,7 @@ const far = new T.Group(); scene.add(far);
 const GY = -18;
 const ground = mesh(new T.CircleGeometry(700, 40), mat(0x12964a), 0, GY, 0); ground.rotation.x = -Math.PI / 2; far.add(ground);
 for (let i = 0; i < 26; i++) { // collines rondes
-  const a = i / 26 * 6.283, r = rnd(270, 390), k = rnd(38, 72), m = mesh(new T.SphereGeometry(k, 12, 8), new T.MeshLambertMaterial({ color: pick([0x17a55a, 0x1fb26a, 0x149a62]), flatShading: true, fog: false }), Math.sin(a) * r, GY - 6, Math.cos(a) * r);
+  const a = i / 26 * 6.283, r = rnd(270, 390), k = rnd(38, 72), m = mesh(new T.SphereGeometry(k, 28, 18), new T.MeshLambertMaterial({ color: pick([0x17a55a, 0x1fb26a, 0x149a62]), fog: false }), Math.sin(a) * r, GY - 6, Math.cos(a) * r);
   m.scale.y = rnd(.8, 1.35); far.add(m);
 }
 for (let i = 0; i < 16; i++) {
@@ -71,13 +72,13 @@ const tyre = new T.Group(), trickG = new T.Group(), spinG = new T.Group();
   const rub = mat(0x34343a), dark = mat(0x232328), hub = mat(0x1787e0), cyan = mat(0x7fe0ee), bolt = mat(0x5a55b0);
   const pts = [[.42, -.5], [.6, -.56], [.78, -.52], [.86, -.38], [.86, .38], [.78, .52], [.6, .56], [.42, .5]].map(p => new T.Vector2(...p));
   spinG.add(new T.Mesh(new T.LatheGeometry(pts, 22), rub));
-  for (let i = 0; i < 16; i++) { // crampons en biais
-    const a = i / 16 * 6.283, h = new T.Group(), b = box(.1, 1.02, .2, dark, .86, 0, 0); b.rotation.x = .28; h.add(b); h.rotation.y = -a; spinG.add(h);
+  for (let i = 0; i < 14; i++) { // pavés de gomme en biais, séparés par de fines rainures
+    const a = i / 14 * 6.283, h = new T.Group(), b = box(.07, .98, .33, dark, .865, 0, 0); b.rotation.x = .2; h.add(b); h.rotation.y = -a; spinG.add(h);
   }
   for (const s of [-1, 1]) {
-    spinG.add(mesh(new T.CylinderGeometry(s > 0 ? .4 : .5, s > 0 ? .5 : .4, .16, 18), cyan, 0, s * .54, 0));
-    const band = box(.3, .03, .76, hub, 0, s * .625, 0); band.rotation.y = .6; spinG.add(band);
-    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .2; spinG.add(mesh(new T.CylinderGeometry(.05, .05, .05, 8), bolt, Math.cos(a) * .33, s * .63, Math.sin(a) * .33)); }
+    const dome = mesh(new T.SphereGeometry(.5, 18, 10), cyan, 0, s * .5, 0); dome.scale.y = .42; spinG.add(dome);
+    const band = mesh(new T.SphereGeometry(.505, 18, 10), hub, 0, s * .5, 0); band.scale.set(.42, .46, 1); band.rotation.y = .6; spinG.add(band);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .2; spinG.add(mesh(new T.SphereGeometry(.06, 8, 6), bolt, Math.cos(a) * .36, s * .645, Math.sin(a) * .36)); }
   }
   const ax = new T.Group(); ax.rotation.z = Math.PI / 2; ax.add(spinG);
   trickG.add(ax); tyre.add(trickG); scene.add(tyre);
@@ -111,42 +112,37 @@ function run(n, o = {}) { // tronçon lissé
   }
 }
 const safeSlope = m => gen.y > 7 ? -m : gen.y < -3 ? m : pick([-m, m]);
-const safeCurv = m => gen.yaw > .45 ? -m : gen.yaw < -.45 ? m : pick([-m, m]);
+const safeCurv = m => gen.yaw > .5 ? -m : gen.yaw < -.5 ? m : pick([-m, m]);
+function corner(a, w) { for (let i = 0; i < 3; i++) { gen.w = lerp(gen.w, w, .5); sample(0, a / 3 / DS, gen.w, false); } }
 function section() {
   if (headS() > gen.gate) { // portique-horloge
     const v = Math.min(VMAX, V0 + headS() / 130); run(14, {}); add('gate', headS() - 14, 0); items.at(-1).w = gen.w; gen.gate = headS() + v * GATE; return;
   }
-  const s0 = headS(), d = clamp(s0 / 3500, 0, 1), v = Math.min(VMAX, V0 + s0 / 130);
-  const w = lerp(5.4, 3.7, d);
-  let kind = s0 < 90 ? 'droit' : pick(['droit', 'virage', 'virage', 'virage', 'bosse', 'tremplin', 'tremplin', 'trou', 'chicane', 'etroit']);
-  if (kind === 'droit') { run(18, { w, slope: safeSlope(.04) }); fill(s0, headS(), w, d); }
-  if (kind === 'virage') {
-    const c = safeCurv(rnd(.014, lerp(.02, .029, d)));
-    run(Math.round(rnd(.6, .95) / Math.abs(c) / DS), { w: w + .5, curv: c, slope: safeSlope(rnd(0, .05)) });
-    // boulons à la corde : couper le virage rapporte
-    const e = headS(); for (let s = s0 + 16; s < e - 10; s += 5) add('bolt', s, Math.sign(c) * -(w - 1.4));
-    if (Math.random() < .3 + d * .5) add('totem', (s0 + e) / 2, Math.sign(c) * rnd(.5, 2));
+  const s0 = headS(), d = clamp(s0 / 3500, 0, 1), v = Math.min(VMAX, V0 + s0 / 130), w = lerp(5.6, 4.1, d);
+  const kind = s0 < 70 ? 'droit' : pick(['droit', 'coin', 'coin', 'coin', 'zigzag', 'tremplin', 'tremplin', 'trou', 'dalles', 'etroit']);
+  if (kind === 'droit') { run(20, { w, slope: safeSlope(.03) }); fill(s0, headS(), w, d); }
+  if (kind === 'coin') { // écrous à la corde : couper l'angle rapporte
+    const a = safeCurv(rnd(.45, lerp(.6, .85, d))), m = headS(); corner(a, w + .6);
+    for (let i = -1; i < 3; i++) add('bolt', m + 1 + i * 4, -Math.sign(a) * (w - 1.7));
+    if (Math.random() < .35 + d * .4) add('totem', m + 9, Math.sign(a) * (w - 1.6));
+    run(Math.round(v * .5), { w }); fill(m + 14, headS(), w, d);
   }
-  if (kind === 'chicane') {
-    const c = safeCurv(.024); run(16, { w, curv: c }); run(28, { w, curv: -c }); run(14, { w, curv: c }); fill(s0 + 10, headS(), w, d * .6);
-  }
-  if (kind === 'bosse') { const h = rnd(.14, .22); run(9, { w, slope: h }); run(11, { w, slope: -h }); run(9, { w, slope: h * .8 }); run(11, { w, slope: -h * .8 }); fill(headS() - 26, headS(), w, d); }
-  if (kind === 'etroit') { run(26, { w: 2.3 }); const e = headS(); for (let s = s0 + 14; s < e - 6; s += 5) add('bolt', s, Math.sin(s / 9) * 1); run(6, { w }); }
+  if (kind === 'zigzag') { const a = safeCurv(.5); corner(a, w + .5); run(Math.round(v * .36), { w }); corner(-a, w + .5); run(Math.round(v * .36), { w }); corner(-a * .8, w + .5); const m = headS(); run(16, { w }); fill(m, headS(), w, d); }
+  if (kind === 'etroit') { run(26, { w: 2.7 }); const e = headS(); for (let s = s0 + 14; s < e - 6; s += 5) add('bolt', s, 0); add('silver', e - 3, 0); run(6, { w }); }
   if (kind === 'tremplin') {
     run(9, { w }); if (Math.random() < .55) add('boost', headS() - 6, rnd(-1.5, 1.5));
     for (let i = 0; i < 5; i++) sample(.3, 0, gen.w, false);
     const lip = headS(), n = Math.ceil(v * .42 / DS);
     for (let i = 0; i < n; i++) sample(-2.4 / (n * DS), 0, gen.w, i > 0);
-    if (Math.random() < .7) add('ring', lip + v * .2, 0, 3.6); else for (let i = 1; i < 6; i++) add('bolt', lip + i * v * .11, 0, 2.6 + Math.sin(i / 6 * 3.14) * 1.7);
-    run(16, { w: w + 1 });
+    if (Math.random() < .7) add('ring', lip + v * .2, 0, 3.6); else for (let i = 1; i < 6; i++) add(i === 3 ? 'silver' : 'bolt', lip + i * v * .11, 0, 2.6 + Math.sin(i / 6 * 3.14) * 1.7);
+    const m = headS(); run(18, { w: w + .6 }); fill(m + 12, headS(), w, d);
   }
-  if (kind === 'trou') {
-    run(9, { w }); const n = Math.ceil(v * .36 / DS), lip = headS();
+  if (kind === 'trou' || kind === 'dalles') for (let k = kind === 'trou' ? 1 : 3; k--;) { // grandes dalles séparées par des vides
+    run(9, { w }); const n = Math.ceil(v * (kind === 'trou' ? .36 : .28) / DS), lip = headS();
     add('sign', lip - 14, -w - 1); add('sign', lip - 14, w + 1);
-    for (let i = 0; i < n; i++) sample(-.03, 0, gen.w, i > 0);
-    run(15, { w: w + 1 });
+    for (let i = 0; i < n; i++) sample(-.06, 0, gen.w, i > 0);
+    if (Math.random() < .5) add('silver', lip + n, 0, 1.8); run(k ? Math.round(v * .5) : 14, { w: w + .4 });
   }
-  if (Math.random() < .3 && kind !== 'droit') { const a = headS(); run(12, { w }); fill(a, headS(), w, d); }
 }
 function fill(a, b, w, d) {
   for (let s = a + 12; s < b - 6; s += lerp(17, 12, d)) {
@@ -163,8 +159,23 @@ const G = {
   tree: new T.IcosahedronGeometry(3, 1), trunk: new T.CylinderGeometry(.55, .85, 5, 7), isle: new T.CylinderGeometry(3.2, 3.2, .7, 9), soil: new T.CylinderGeometry(3, 1.6, 2.4, 9),
   eye: new T.TorusGeometry(.17, .06, 6, 12), pupil: new T.SphereGeometry(.1, 8, 6), ring: new T.TorusGeometry(3, .42, 6, 12), knob: new T.CylinderGeometry(.75, .75, 1, 8)
 };
+const bakeMat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
+function bake(g) {
+  const p = [], c = [], v = new T.Vector3(), P0 = g.position.clone(), S0 = g.scale.clone(); g.position.set(0, 0, 0); g.scale.setScalar(1); g.updateMatrixWorld(true);
+  g.traverse(o => { if (!o.isMesh) return; const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, a = q.attributes.position, k = o.material.color; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); p.push(v.x, v.y, v.z); c.push(k.r, k.g, k.b); } });
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setAttribute('color', new T.Float32BufferAttribute(c, 3)); q.computeVertexNormals();
+  const m = new T.Mesh(q, bakeMat); m.position.copy(P0); m.scale.copy(S0); return m;
+}
+const protos = {};
+function make(it) { if (it.type === 'gate') return bake(build.gate(it)); return (protos[it.type] ??= bake(build[it.type](it))).clone(); }
+let treeProtos;
+function tree() {
+  treeProtos ??= [M.tree, M.tree2].map((m, i) => { const o = new T.Group(), t = mesh(G.tree, m, 0, 7, 0); t.scale.set(1.15, .85, 1.05); t.rotation.y = i; o.add(mesh(G.isle, M.grass), mesh(G.soil, M.earth, 0, -1.5, 0), mesh(G.trunk, M.trunk, 0, 2.6, 0), t); return bake(o); });
+  return pick(treeProtos).clone();
+}
 const build = {
-  bolt() { const g = new T.Group(); g.add(new T.Mesh(G.nut, M.yel)); g.position.y = .9; return g; },
+  bolt() { const g = new T.Group(); g.add(new T.Mesh(G.nut, M.gold)); g.position.y = .9; g.scale.setScalar(1.35); return g; },
+  silver() { const g = new T.Group(); g.add(new T.Mesh(G.nut, M.steel)); g.position.y = .95; g.scale.setScalar(1.6); return g; },
   pump() { const g = new T.Group(); g.add(new T.Mesh(G.cyl, M.blue), mesh(G.cap, M.steel, 0, .6, 0), box(.7, .14, .14, M.red, 0, .78, 0), box(.67, .22, .67, M.white)); g.scale.setScalar(1.35); g.position.y = 1.1; return g; },
   boost() { const g = new T.Group(); g.add(box(1.5, 1.5, 1.5, M.lime)); for (const y of [-.55, .1]) { const a = mesh(G.arrow, M.white, 0, y + .1, -.77); a.scale.setScalar(.5); a.material.side = T.DoubleSide; g.add(a); } g.position.y = 1; return g; },
   ring() { const g = new T.Group(); g.add(new T.Mesh(G.ring, M.gold)); for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, k = mesh(G.knob, M.gold2, Math.cos(a) * 3.5, Math.sin(a) * 3.5, 0); k.rotation.x = Math.PI / 2; g.add(k); } return g; },
@@ -196,7 +207,7 @@ const at = s => {
 // (s, écart latéral vers la droite, hauteur) → position dans le monde
 const put = (o, p, x, y) => o.set(p.x - Math.cos(p.yaw) * x, y, p.z + Math.sin(p.yaw) * x);
 
-const RED = [.72, .07, .09], RED2 = [.5, .045, .07], PINK = [.62, .22, .2], WOOD = [.3, .12, .05], WOOD2 = [.2, .075, .035], EDGE = [1, .6, .05];
+const RED = [.78, .16, .14], RED2 = [.56, .07, .08], PINK = [.62, .25, .22], PINK2 = [.42, .14, .13], WOOD = [.36, .14, .06], WOOD2 = [.22, .08, .04], EDGE = [1, .5, .05];
 function makeChunk(c) {
   const g = new T.Group(), pos = [], col = [], rp = [], uv = [], i0 = c * CH - base;
   const v = (p, x, y) => [p.x - Math.cos(p.yaw) * x, p.y + y, p.z + Math.sin(p.yaw) * x];
@@ -210,20 +221,19 @@ function makeChunk(c) {
     if (a.gap) face(a);
     const edge = path[i0 + i + 2]?.gap, k = edge ? EDGE : (n >> 1) % 2 ? RED : RED2, t1 = (n % 4) / 4, t2 = t1 + .25;
     rp.push(...v(a, -a.w, 0), ...v(a, a.w, 0), ...v(b, -b.w, 0), ...v(a, a.w, 0), ...v(b, b.w, 0), ...v(b, -b.w, 0));
-    const ua = a.w / 8, ub = b.w / 8; uv.push(-ua, t1, ua, t1, -ub, t2, ua, t1, ub, t2, -ub, t2);
+    uv.push(0, t1, 1, t1, 0, t2, 1, t1, 1, t2, 0, t2);
     for (const s of [-1, 1]) {
-      quad(v(a, s * a.w, .28), v(a, s * (a.w - .75), .28), v(b, s * b.w, .28), v(b, s * (b.w - .75), .28), k);
-      quad(v(a, s * (a.w - .75), .28), v(a, s * (a.w - .75), 0), v(b, s * (b.w - .75), .28), v(b, s * (b.w - .75), 0), RED2);
-      quad(v(a, s * a.w, .28), v(a, s * (a.w - .5), -1.7), v(b, s * b.w, .28), v(b, s * (b.w - .5), -1.7), (n >> 1) % 2 ? PINK : RED2);
+      quad(v(a, s * a.w, .28), v(a, s * (a.w - .9), .28), v(b, s * b.w, .28), v(b, s * (b.w - .9), .28), k);
+      quad(v(a, s * (a.w - .9), .28), v(a, s * (a.w - .9), 0), v(b, s * (b.w - .9), .28), v(b, s * (b.w - .9), 0), RED2);
+      quad(v(a, s * a.w, .28), v(a, s * (a.w - .5), -1.7), v(b, s * b.w, .28), v(b, s * (b.w - .5), -1.7), (n >> 1) % 2 ? PINK : PINK2);
     }
   }
   const mk = (p, extra, m) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setAttribute(...extra); q.computeVertexNormals(); g.add(new T.Mesh(q, m)); return q; };
   const geos = [mk(pos, ['color', new T.Float32BufferAttribute(col, 3)], M.road), mk(rp, ['uv', new T.Float32BufferAttribute(uv, 2)], M.cob)];
   for (let i = 0; i < 9; i++) { // arbres sur îlots flottants
-    const q = path[i0 + Math.floor(rnd(0, CH))], o = new T.Group(), k = rnd(.8, 1.35), near = i < 4;
+    const q = path[i0 + Math.floor(rnd(0, CH))], o = tree(), k = rnd(.8, 1.35), near = i < 4;
     put(o.position, q, pick([-1, 1]) * (near ? rnd(q.w + 5.5, 19) : rnd(20, 70)), q.y - (near ? rnd(1.5, 4) : rnd(3, 11)));
-    const t = mesh(G.tree, pick([M.tree, M.tree2]), 0, 7, 0); t.scale.set(1.05, .85, 1.05); t.rotation.y = rnd(0, 6);
-    o.add(mesh(G.isle, M.grass, 0, 0, 0), mesh(G.soil, M.earth, 0, -1.5, 0), mesh(G.trunk, M.trunk, 0, 2.6, 0), t); o.scale.setScalar(k); g.add(o);
+    o.rotation.y = rnd(0, 6); o.scale.setScalar(k); g.add(o);
   }
   scene.add(g); return { c, g, geo: { dispose() { geos.forEach(q => q.dispose()); } } };
 }
@@ -234,10 +244,10 @@ function extend() {
   while (chunks[0].c < c0) { const k = chunks.shift(); scene.remove(k.g); k.geo.dispose(); }
   const cut = c0 * CH - base - 4; if (cut > 60) { path.splice(0, cut); base += cut; }
   for (const it of items) if (!it.g && it.s < (c1 + 1) * CH * DS) {
-    it.g = new T.Group(); it.body = build[it.type](it); it.g.add(it.body); const p = at(it.s);
+    it.g = new T.Group(); it.body = make(it); it.g.add(it.body); const p = at(it.s);
     put(it.g.position, p, it.x, p.y + it.h); it.g.rotation.set(0, p.yaw, 0); scene.add(it.g);
   }
-  items = items.filter(it => { const keep = it.s > P.s - 14 && it.on !== null; if (!keep && it.g) { scene.remove(it.g); it.g.traverse(o => { if (o.geometry && !Object.values(G).includes(o.geometry)) o.geometry.dispose(); }); } return keep; });
+  items = items.filter(it => { const keep = it.s > P.s - 14 && it.on !== null; if (!keep && it.g) { scene.remove(it.g); if (it.type === 'gate') it.body.geometry.dispose(); } return keep; });
 }
 
 // ───────── Partie ─────────
@@ -250,10 +260,10 @@ function reset() {
     score: 0, bolts: 0, tricks: 0, smashed: 0, spin: 0, lean: 0, wob: 0, dead: 0, airT: 0, roll: 0 });
   steer = 0; run(12); extend(); placeTyre(0); camSnap = true; hudDraw();
 }
-const NAMES = { flip: 'Salto avant', back: 'Salto arrière', left: 'Vrille gauche', right: 'Vrille droite' };
+const NAMES = { flip: 'FLIP', back: 'BACKFLIP', left: 'SPIN', right: 'SPIN' };
 function jump() {
   if (state !== 'play' || P.falling || P.dead) return;
-  if (P.ground) { P.vy = Math.max(P.vy, 0) + JUMP; P.ground = false; P.airT = 0; beep(240, .16, 'sine', 520); }
+  if (P.ground) { P.vy = Math.max(P.vy, 0) + JUMP; P.ground = false; P.airT = 0; toast('JUMP'); beep(240, .16, 'sine', 520); }
 }
 function trick(k) {
   if (state !== 'play' || P.ground || P.falling || P.trick || P.dead) return;
@@ -329,6 +339,7 @@ function smash(it) { it.on = null; it.g.visible = false; tmp.copy(it.g.position)
 function take(it) {
   it.on = null; it.g.visible = false; tmp.copy(it.g.position); tmp.y += 1;
   if (it.type === 'bolt') { P.bolts++; P.score += 10; burst(tmp, 0xffc81a, 4, 4); beep(880, .09, 'square', 1200, .04); }
+  if (it.type === 'silver') { P.bolts++; P.score += 50; burst(tmp, 0xdfe8f0, 6, 5); toast('+50'); beep(1100, .15, 'square', 1700, .05); }
   if (it.type === 'boost') { P.boost = 2.3; burst(tmp, 0x4fd81e, 10, 7); toast('Turbo\u00a0!'); beep(200, .5, 'sawtooth', 900); }
   if (it.type === 'pump') { P.strong = STRONG; burst(tmp, 0x1f8fe0, 8, 5); toast('Pneu géant\u00a0!'); beep(200, .4, 'sine', 800); }
 }
@@ -356,24 +367,23 @@ function placeTyre(dt) {
     // un pneu tourne déjà sur lui-même : les saltos se font par le côté, les vrilles à plat
     if (k === 'flip') trickG.rotation.z += e; else if (k === 'back') trickG.rotation.z -= e; else trickG.rotation.y = (k === 'left' ? e : -e) * 2;
   }
-  tyre.visible = !(P.inv > 0 && !P.dead && Math.sin(time * 40) > .3);
+  tyre.visible = state !== 'menu' && !(P.inv > 0 && !P.dead && Math.sin(time * 40) > .3);
   shadow.visible = !p.gap && !P.falling && Math.abs(P.x) < p.w && state !== 'menu';
   put(shadow.position, p, P.x, p.y + .13); shadow.rotation.set(-Math.PI / 2 - Math.atan(p.slope), 0, 0); shadow.scale.setScalar(clamp(1.1 - (P.y - p.y) * .12, .3, 1.1));
   if (P.boost > 0 && dt && Math.random() < .8) { tmp.copy(tyre.position); burst(tmp, pick([0x35f0ff, 0xffd21f, 0xffffff]), 1, 3); }
 }
 function placeCam(dt) {
-  const p = at(P.s), tall = cam.aspect < 1, back = tall ? 9.2 : 7.6;
-  if (state === 'menu') { // présentation : on tourne autour du pneu
-    const a = calm ? 2.15 : 2.15 + Math.sin(time * .35) * .3; cam.position.set(p.x + Math.sin(a) * 4.4, p.y + 1.7, p.z + Math.cos(a) * (tall ? 6 : 4.4));
-    cam.lookAt(p.x, p.y + (tall ? .1 : .75), p.z); cam.fov = tall ? 56 : 50; cam.updateProjectionMatrix(); return;
+  const p = at(P.s), tall = cam.aspect < 1, back = tall ? 8.6 : 6.3, up = tall ? 4 : 3.3;
+  if (state === 'menu') { // vue d'ensemble derrière le logo
+    const q = at(P.s + 40), a = calm ? 0 : Math.sin(time * .25) * 3; cam.position.set(p.x + a, p.y + 6, p.z - 6); cam.lookAt(q.x, q.y + 3, q.z); cam.fov = tall ? 70 : 54; cam.updateProjectionMatrix(); return;
   }
   const k = camSnap ? 1 : 1 - Math.exp(-dt * 7); camYaw = camSnap ? p.yaw : lerp(camYaw, p.yaw, k);
   const lat = P.x * .72, ty = Math.max(P.y, p.y - 3) * .6 + p.y * .4;
   tmp.set(p.x - Math.cos(p.yaw) * lat - Math.sin(camYaw) * back, 0, p.z + Math.sin(p.yaw) * lat - Math.cos(camYaw) * back);
-  camP.x = tmp.x; camP.z = tmp.z; camP.y = camSnap ? ty + 4.3 : lerp(camP.y, ty + 4.3, k);
+  camP.x = tmp.x; camP.z = tmp.z; camP.y = camSnap ? ty + up : lerp(camP.y, ty + up, k);
   cam.position.copy(camP); if (!calm && P.wob > 0) cam.position.y += Math.sin(time * 50) * P.wob * .15;
-  const q = at(P.s + 11); put(look, q, lat * .8, 0); look.y = lerp(p.y, q.y, .6) + .9; cam.lookAt(look);
-  const f = (tall ? 70 : 58) + (P.boost > 0 && !calm ? 12 : 0); cam.fov = camSnap ? f : lerp(cam.fov, f, dt * 4 > 1 ? 1 : dt * 4); cam.updateProjectionMatrix(); camSnap = false;
+  const q = at(P.s + 9); put(look, q, lat * .8, 0); look.y = lerp(p.y, q.y, .6) + (tall ? .9 : .7); cam.lookAt(look);
+  const f = (tall ? 70 : 54) + (P.boost > 0 && !calm ? 12 : 0); cam.fov = camSnap ? f : lerp(cam.fov, f, dt * 4 > 1 ? 1 : dt * 4); cam.updateProjectionMatrix(); camSnap = false;
 }
 let hs = -1, ht = -1;
 function hudDraw() {
@@ -394,16 +404,16 @@ function frame(now) {
   placeTyre(state === 'menu' ? 0 : dt);
   if (state === 'menu') spinG.rotation.y = calm ? 0 : -time * 3;
   placeCam(dt); far.position.set(tyre.position.x, 0, tyre.position.z);
-  for (const it of items) if (it.g && 'bolt pump'.includes(it.type)) it.body.rotation.y = time * 3 + it.s; else if (it.type === 'totem' && it.g) it.body.rotation.z = Math.sin(time * 9 + it.ph) * .05;
+  for (const it of items) if (it.g && 'bolt silver pump'.includes(it.type)) it.body.rotation.y = time * 3 + it.s; else if (it.type === 'totem' && it.g) it.body.rotation.z = Math.sin(time * 9 + it.ph) * .05;
   for (const b of bits) if (b.visible) { const u = b.userData; u.t -= dt; u.v.y -= 16 * dt; b.position.addScaledVector(u.v, dt); b.scale.setScalar(Math.max(.01, u.t * 1.6)); b.rotation.x += dt * 9; if (u.t <= 0) b.visible = false; }
   renderer.render(scene, cam);
 }
 
 // ───────── Commandes ─────────
-const keys = {}; let mode = store.get('mode', 'touch'), tilt = 0, drag = null;
+const keys = {}; let mode = store.get('mode', matchMedia('(pointer:coarse)').matches ? 'tilt' : 'touch'), tilt = 0, drag = null;
 function readSteer(dt) {
   let t = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA || keys.KeyQ ? 1 : 0);
-  if (!t) t = mode === 'tilt' ? clamp(tilt / 22, -1, 1) : drag ? clamp((drag.x - drag.x0) / 55, -1, 1) : 0;
+  if (!t) t = mode === 'tilt' ? tilt : drag ? clamp((drag.x - drag.x0) / 55, -1, 1) : 0;
   steer += (t - steer) * Math.min(1, dt * 14);
 }
 addEventListener('keydown', e => {
@@ -438,30 +448,32 @@ const up = e => {
   if (drag === q) drag = ptr.values().next().value ?? null;
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || typeof window.DeviceMotionEvent?.requestPermission === 'function';
 const onTilt = e => {
-  if (e.gamma == null) return; tiltSeen = true;
-  const a = screen.orientation?.angle ?? window.orientation ?? 0;
-  tilt = a === 90 ? e.beta : a === 270 || a === -90 ? -e.beta : e.gamma;
+  const g = e.accelerationIncludingGravity; if (g?.x == null) return; tiltSeen = true;
+  const a = (screen.orientation?.angle ?? window.orientation ?? 0) % 360, f = IOS ? 1 : -1;
+  const right = (a === 90 ? -g.y : a === 270 || a === -90 ? g.y : a === 180 ? -g.x : g.x) * f / 9.81;
+  tilt = Math.abs(right) < .025 ? 0 : clamp(right / .34, -1, 1);
 };
 let tiltSeen = false, tiltOn = false;
-async function askTilt() {
+async function askTilt() { // iOS demande l'autorisation, et seulement après un toucher
   try {
-    const D = window.DeviceOrientationEvent; if (!D) return false;
+    const D = window.DeviceMotionEvent; if (!D) return false;
     if (D.requestPermission && await D.requestPermission() !== 'granted') return false;
-    if (!tiltOn) { addEventListener('deviceorientation', onTilt); tiltOn = true; }
-    await new Promise(r => setTimeout(r, 500)); return tiltSeen;
+    if (!tiltOn) { addEventListener('devicemotion', onTilt); tiltOn = true; }
+    await new Promise(r => setTimeout(r, 400)); return tiltSeen;
   } catch { return false; }
 }
 const HELP = {
   touch: matchMedia('(pointer:coarse)').matches
     ? 'Glisse le doigt pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser un totem.'
     : 'Flèches pour diriger, espace pour sauter. En l’air : haut, espace ou X pour une figure, bas pour écraser un totem.',
-  tilt: 'Penche le téléphone pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser un totem.'
+  tilt: 'Penche l’iPhone pour diriger, touche pour sauter. En l’air, balaie pour faire une figure, vers le bas pour écraser un totem.'
 };
 function showMode(msg) { document.querySelectorAll('[data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); $('help').textContent = msg || HELP[mode]; }
 document.querySelectorAll('[data-m]').forEach(b => b.onclick = async () => {
   mode = b.dataset.m; showMode();
-  if (mode === 'tilt' && !await askTilt()) { mode = 'touch'; showMode('Inclinaison indisponible ici : il faut un téléphone et le site ouvert directement dans le navigateur. Tu joues au doigt.'); }
+  if (mode === 'tilt' && !await askTilt()) { mode = 'touch'; showMode('Inclinaison indisponible ici : ouvre le jeu dans Safari et autorise les mouvements. En attendant, tu joues au doigt.'); }
   store.set('mode', mode);
 });
 
@@ -485,10 +497,11 @@ function pause() { if (state !== 'play') return; state = 'pause'; $('stop').hidd
 function resume() { ptr.clear(); drag = null; $('stop').hidden = true; state = 'play'; document.activeElement?.blur(); }
 function menu() { reset(); state = 'menu'; $('hud').hidden = $('end').hidden = $('stop').hidden = true; $('menu').hidden = false; }
 $('play').onclick = $('again').onclick = start; $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('home').onclick = menu;
+for (const t of ['gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(t, e => e.preventDefault());
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 document.addEventListener('visibilitychange', () => document.hidden && pause());
 
 showMode(); showSnd(); menu(); $('play').disabled = false; $('play').textContent = 'Jouer'; requestAnimationFrame(frame);
 if (location.hostname.endsWith('github.io') && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // Accès pour les tests automatiques
-window.jeu = { P, step, extend, at, jump, trick, start, get items() { return items; }, get state() { return state; }, set steer(v) { steer = v; } };
+window.jeu = { P, step, extend, at, jump, trick, start, get items() { return items; }, get state() { return state; }, get steer() { return steer; }, get calls() { return renderer.info.render.calls; }, set steer(v) { steer = v; } };

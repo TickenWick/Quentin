@@ -25,8 +25,8 @@ Jeu de course 3D sans fin où l'on dirige un pneu fou, inspiré de l'application
 Code, graphismes et sons sont entièrement refaits ; rien ne vient du jeu d'origine. Adresse une fois en ligne : `/roue-libre/`.
 
 - Contre la montre : chaque portique-horloge redonne du temps, le but est d'aller le plus loin possible
-- Doigt : glisser pour diriger, toucher pour sauter ; en l'air, balayer pour une figure, vers le bas pour écraser un totem
-- Inclinaison du téléphone au choix ; clavier : flèches, espace, X
+- Pensé pour iPhone à l'horizontale : incliner pour diriger (comme l'original), ou glisser le doigt ; toucher pour sauter ; en l'air, balayer pour une figure, vers le bas pour écraser un totem
+- Clavier (pour les essais sur ordinateur) : flèches, espace, X
 - Écrous, turbo (cube vert), pompe (pneu géant qui écrase tout), anneaux dorés à traverser en l'air, totems à éviter
 - Tremplins, trous, virages et passages étroits ; difficulté croissante, record gardé sur l'appareil
 

@@ -7,12 +7,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Roue libre">
 <meta name="theme-color" content="#0560d8">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@900&family=Nunito:wght@700;900&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--ink:#0b3a6b;--red:#f0541c;--yel:#ffb51a;--sky:#1c93f0}
 *{box-sizing:border-box;min-width:0}
@@ -26,23 +27,29 @@ h1,h2,.num,.big,#toast{font-family:"Lilita One",Impact,sans-serif;font-weight:40
 #hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 6px #0b3a6b99;
   padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 14px calc(14px + env(safe-area-inset-left))}
 #time{position:absolute;left:0;right:0;top:calc(8px + env(safe-area-inset-top));text-align:center;font-size:72px;line-height:1;text-shadow:0 5px 0 var(--red);-webkit-text-stroke:3px var(--red);paint-order:stroke fill}
+#time,.pills b,#total{font-family:Rubik,"Arial Rounded MT Bold",sans-serif;font-weight:900}
 #time.low{color:#ffe34d;text-shadow:0 5px 0 #c4001a;-webkit-text-stroke-color:#c4001a}
 .gold{background:linear-gradient(#ffc93a,#ff9d0a);border:4px solid #ffb51a;outline:3px solid #b86400;box-shadow:inset 0 0 0 3px #d9820a}
 #pause{pointer-events:auto;margin-left:auto;width:52px;height:52px;border-radius:50%;display:grid;place-items:center}
 #pause i{width:18px;height:20px;border:solid #fff;border-width:0 6px}
 .pills{position:absolute;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between}
-.pills div{width:min(170px,42vw);border-radius:99px;text-align:center;padding:6px 8px 8px;font-weight:900;font-size:14px;line-height:1.1;text-shadow:0 2px 0 #b86400}
+.pills div{width:clamp(130px,25vw,230px);border-radius:99px;text-align:center;padding:6px 8px 8px;font-weight:900;font-size:14px;line-height:1.1;text-shadow:0 2px 0 #b86400}
 .pills b{display:block;font-size:30px;line-height:1}
-#toast{font-family:"Lilita One",Impact,sans-serif;font-weight:400}
-#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 0 var(--ink),0 0 6px #0b3a6b99;
-  padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 14px calc(14px + env(safe-area-inset-left))}
-#score{font-size:44px;line-height:1}
-#toast{position:fixed;left:0;right:0;top:27%;text-align:center;font-size:clamp(28px,8vw,48px);line-height:1.1;color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;pointer-events:none;opacity:0;transition:opacity .25s}
-#toast.on{opacity:1;transition:none}
+#toast{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(96px + env(safe-area-inset-bottom));font-family:Rubik,sans-serif;font-weight:900;font-size:clamp(28px,5.4vw,52px);line-height:1;letter-spacing:-.02em;color:#e9fbff;-webkit-text-stroke:7px #3fa9e8;paint-order:stroke fill;text-shadow:0 4px 0 #1767b0;pointer-events:none;opacity:0;transform:translateX(-40px);transition:opacity .25s,transform .25s}
+#toast.on{opacity:1;transform:none;transition:transform .12s}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;text-align:center;overflow:auto;
   padding:calc(20px + env(safe-area-inset-top)) 18px calc(22px + env(safe-area-inset-bottom))}
 .panel>*{flex:none}
-#menu h1{margin:0 0 auto;font-size:clamp(60px,19vw,124px);line-height:.86;color:var(--yel);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink);transform:rotate(-4deg)}
+#logo{width:min(86vw,46vh,420px);margin:auto 0;overflow:visible;filter:drop-shadow(0 6px 0 #0b3a6b55)}
+#logo text{font:400 104px "Lilita One",Impact,sans-serif;fill:url(#or);stroke:#12508c;stroke-width:16px;stroke-linejoin:round;paint-order:stroke fill}
+.side{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(440px,100%)}
+#turn{display:none}
+@media(orientation:portrait){#turn{display:block;color:#fff;margin:0;text-shadow:0 2px 0 var(--ink)}}
+@media(orientation:landscape){
+  #menu{flex-direction:row;justify-content:center;align-items:center;gap:4vw;padding:12px calc(18px + env(safe-area-inset-right)) 12px calc(18px + env(safe-area-inset-left))}
+  #logo{width:min(44vw,84vh);margin:0}.side{width:min(400px,42vw)}
+  #end{flex-flow:row wrap;align-content:center;gap:10px 14px}#end h2{width:100%;font-size:34px}#end .card{display:grid;grid-template-columns:1fr 1.2fr;align-items:center;gap:0 20px;width:min(560px,100%)}#end dl{grid-column:2;grid-row:1/3;margin:0}
+}
 .big{background:var(--red);color:#fff;font-size:30px;padding:12px 44px;border-radius:18px;border:4px solid var(--ink);box-shadow:0 6px 0 var(--ink)}
 .big:active{transform:translateY(5px);box-shadow:0 1px 0 var(--ink)}
 .card{background:#fff;border:4px solid var(--ink);border-radius:20px;padding:14px 16px;width:min(440px,100%)}
@@ -66,12 +73,21 @@ dd{margin:0;font-weight:900}
 </div>
 <div id="toast" aria-live="polite"></div>
 <section id="menu" class="panel">
-  <h1>Roue<br>libre</h1>
+  <svg id="logo" viewBox="0 0 520 520" role="img" aria-label="Roue libre">
+    <defs><linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6a00"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#ff7a0a"/></linearGradient>
+    <path id="up" d="M70 262a190 190 0 0 1 380 0"/><path id="down" d="M8 262a252 252 0 0 0 504 0"/></defs>
+    <circle cx="260" cy="260" r="226" fill="#2b9df0" stroke="#a9e4ff" stroke-width="7"/><path d="M60 330q90-90 190-30t206-10a214 214 0 0 1-396 40z" fill="#25a84a"/>
+    <g transform="translate(260 262)"><circle r="142" fill="#3c3d42" stroke="#1b1c20" stroke-width="5"/><g fill="#26272b"><path d="M-15 -141h30l12 34h-30z" transform="rotate(0.0)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(25.7)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(51.4)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(77.1)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(102.9)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(128.6)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(154.3)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(180.0)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(205.7)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(231.4)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(257.1)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(282.9)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(308.6)"/><path d="M-15 -141h30l12 34h-30z" transform="rotate(334.3)"/></g><circle r="106" fill="#313238"/><circle r="72" fill="#7fe0ee" stroke="#bff4fb" stroke-width="5"/><path d="M-66 -28L38 60A72 72 0 0 0 66 28L-38 -60A72 72 0 0 0 -66 -28z" fill="#1787e0"/><g fill="#5a55b0"><circle cx="-14" cy="-54" r="7"/><circle cx="52" cy="-16" r="7"/><circle cx="14" cy="54" r="7"/><circle cx="-52" cy="16" r="7"/></g></g>
+    <text text-anchor="middle"><textPath href="#up" startOffset="50%">ROUE</textPath></text><text text-anchor="middle"><textPath href="#down" startOffset="50%">LIBRE</textPath></text>
+  </svg>
+  <div class="side">
   <div class="card">
     <div class="seg" id="modes"><button data-m="touch">Doigt</button><button data-m="tilt">Inclinaison</button><button id="snd">Son : oui</button></div>
     <p id="help"></p>
   </div>
   <button id="play" class="big" disabled>Chargement</button>
+  <p id="turn">Tourne ton iPhone à l’horizontale</p>
+  </div>
 </section>
 <section id="stop" class="panel" hidden><h2>Pause</h2><button id="resume" class="big">Reprendre</button><button id="quit" class="alt" style="flex:none">Menu</button></section>
 <section id="end" class="panel" hidden>
