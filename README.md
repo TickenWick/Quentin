@@ -27,7 +27,7 @@ Code, graphismes et sons sont entièrement refaits ; rien ne vient du jeu d'orig
 - Contre la montre : chaque portique-horloge redonne du temps, le but est d'aller le plus loin possible
 - Pensé pour iPhone à l'horizontale : incliner pour diriger (comme l'original), ou glisser le doigt ; toucher pour sauter ; en l'air, balayer pour une figure, vers le bas pour écraser un totem
 - Clavier (pour les essais sur ordinateur) : flèches, espace, X
-- Écrous, turbo (cube vert), pompe (pneu géant qui écrase tout), anneaux dorés à traverser en l'air, totems à éviter
+- Écrous, turbo (cube vert), pompe (pneu géant qui écrase tout), anneaux dorés à traverser en l'air, totems à éviter et murs de totems à sauter
 - Tremplins, trous, virages et passages étroits ; difficulté croissante, record gardé sur l'appareil
 
 Les réglages (vitesse, gravité, saut, chrono) sont en haut de `jeu.js`. En local, il faut un petit serveur : `python3 -m http.server`.

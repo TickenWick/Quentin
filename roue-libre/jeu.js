@@ -56,14 +56,15 @@ const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.posi
 const far = new T.Group(); scene.add(far);
 const GY = -18;
 const ground = mesh(new T.CircleGeometry(700, 40), mat(0x12964a), 0, GY, 0); ground.rotation.x = -Math.PI / 2; far.add(ground);
+const spots = paint(256, 128, c => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#7fb09a'; for (let i = 0; i < 46; i++) { c.beginPath(); c.ellipse(rnd(0, 256), rnd(20, 128), rnd(3, 8), rnd(2, 6), 0, 0, 7); c.fill(); } });
 for (let i = 0; i < 26; i++) { // collines rondes
-  const a = i / 26 * 6.283, r = rnd(270, 390), k = rnd(38, 72), m = mesh(new T.SphereGeometry(k, 28, 18), new T.MeshLambertMaterial({ color: pick([0x17a55a, 0x1fb26a, 0x149a62]), fog: false }), Math.sin(a) * r, GY - 6, Math.cos(a) * r);
-  m.scale.y = rnd(.8, 1.35); far.add(m);
+  const a = i / 26 * 6.283, r = rnd(270, 390), k = rnd(38, 72), m = mesh(new T.SphereGeometry(k, 28, 18), new T.MeshLambertMaterial({ color: pick([0x119a50, 0x18a85e, 0x0f8d50]), map: spots, fog: false }), Math.sin(a) * r, GY - 6, Math.cos(a) * r);
+  m.scale.y = rnd(.95, 1.75); m.rotation.y = rnd(0, 6); far.add(m);
 }
 for (let i = 0; i < 16; i++) {
   const a = i / 16 * 6.283 + rnd(0, .3), c = new T.Group();
-  for (let k = 0; k < 4; k++) { const p = mesh(new T.IcosahedronGeometry(rnd(9, 17), 1), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), k * 15 - 22, rnd(-2, 4), 0); p.scale.y = .55; c.add(p); }
-  c.position.set(Math.sin(a) * 310, rnd(80, 150), Math.cos(a) * 310); c.rotation.y = a; far.add(c);
+  for (let k = 0; k < 4; k++) { const p = mesh(new T.SphereGeometry(rnd(9, 17), 18, 12), new T.MeshBasicMaterial({ color: 0xffffff, fog: false }), k * 15 - 22, rnd(-2, 4), 0); p.scale.y = .55; c.add(p); }
+  c.position.set(Math.sin(a) * 400, rnd(62, 135), Math.cos(a) * 400); c.rotation.y = a; far.add(c);
 }
 
 // ───────── Le pneu ─────────
@@ -119,7 +120,7 @@ function section() {
     const v = Math.min(VMAX, V0 + headS() / 130); run(14, {}); add('gate', headS() - 14, 0); items.at(-1).w = gen.w; gen.gate = headS() + v * GATE; return;
   }
   const s0 = headS(), d = clamp(s0 / 3500, 0, 1), v = Math.min(VMAX, V0 + s0 / 130), w = lerp(5.6, 4.1, d);
-  const kind = s0 < 70 ? 'droit' : pick(['droit', 'coin', 'coin', 'coin', 'zigzag', 'tremplin', 'tremplin', 'trou', 'dalles', 'etroit']);
+  const kind = s0 < 70 ? 'droit' : pick(['droit', 'coin', 'coin', 'coin', 'zigzag', 'tremplin', 'tremplin', 'trou', 'dalles', 'etroit', 'mur', 'mur', 'mur']);
   if (kind === 'droit') { run(20, { w, slope: safeSlope(.03) }); fill(s0, headS(), w, d); }
   if (kind === 'coin') { // écrous à la corde : couper l'angle rapporte
     const a = safeCurv(rnd(.45, lerp(.6, .85, d))), m = headS(); corner(a, w + .6);
@@ -128,6 +129,11 @@ function section() {
     run(Math.round(v * .5), { w }); fill(m + 14, headS(), w, d);
   }
   if (kind === 'zigzag') { const a = safeCurv(.5); corner(a, w + .5); run(Math.round(v * .36), { w }); corner(-a, w + .5); run(Math.round(v * .36), { w }); corner(-a * .8, w + .5); const m = headS(); run(16, { w }); fill(m, headS(), w, d); }
+  if (kind === 'mur') for (let k = Math.random() < .3 + d * .5 ? 2 : 1; k--;) { // rangée de totems sur toute la largeur : il faut sauter
+    run(Math.round(v * .42), { w }); const m = headS(), n = Math.floor(gen.w * 2 / 1.8), hole = Math.random() < .3 - d * .2 ? Math.floor(rnd(0, n)) : -1;
+    for (let i = 0; i < n; i++) if (i !== hole) { add('totem', m, (i - (n - 1) / 2) * 1.8); items.at(-1).wall = true; }
+    if (Math.random() < .35) add('ring', m + v * .16, 0, 3.4); run(Math.round(v * .42), { w });
+  }
   if (kind === 'etroit') { run(26, { w: 2.7 }); const e = headS(); for (let s = s0 + 14; s < e - 6; s += 5) add('bolt', s, 0); add('silver', e - 3, 0); run(6, { w }); }
   if (kind === 'tremplin') {
     run(9, { w }); if (Math.random() < .55) add('boost', headS() - 6, rnd(-1.5, 1.5));
@@ -168,6 +174,15 @@ function bake(g) {
 }
 const protos = {};
 function make(it) { if (it.type === 'gate') return bake(build.gate(it)); return (protos[it.type] ??= bake(build[it.type](it))).clone(); }
+let flowerProto;
+function flower() {
+  if (!flowerProto) {
+    const o = new T.Group(); o.add(mesh(new T.CylinderGeometry(.55, .35, .8, 8), M.totd), mesh(new T.CylinderGeometry(.65, .65, .2, 8), M.tot, 0, .45, 0), box(.12, 1.3, .12, M.tree2, 0, 1.1));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, q = mesh(new T.SphereGeometry(.42, 8, 6), M.white, Math.sin(a) * .55, 2.2 + Math.cos(a) * .55, 0); q.scale.z = .35; o.add(q); }
+    o.add(mesh(new T.SphereGeometry(.34, 8, 6), M.gold2, 0, 2.2, -.1)); flowerProto = bake(o);
+  }
+  return flowerProto.clone();
+}
 let treeProtos;
 function tree() {
   treeProtos ??= [M.tree, M.tree2].map((m, i) => { const o = new T.Group(), t = mesh(G.tree, m, 0, 7, 0); t.scale.set(1.15, .85, 1.05); t.rotation.y = i; o.add(mesh(G.isle, M.grass), mesh(G.soil, M.earth, 0, -1.5, 0), mesh(G.trunk, M.trunk, 0, 2.6, 0), t); return bake(o); });
@@ -234,6 +249,9 @@ function makeChunk(c) {
     const q = path[i0 + Math.floor(rnd(0, CH))], o = tree(), k = rnd(.8, 1.35), near = i < 4;
     put(o.position, q, pick([-1, 1]) * (near ? rnd(q.w + 5.5, 19) : rnd(20, 70)), q.y - (near ? rnd(1.5, 4) : rnd(3, 11)));
     o.rotation.y = rnd(0, 6); o.scale.setScalar(k); g.add(o);
+  }
+  if (Math.random() < .5) for (const x of [-1, 1]) for (let i = 0; i < 2; i++) {
+    const q = path[i0 + 6 + i * 5], o = flower(); put(o.position, q, x * (q.w + 1.8), q.y + .2); o.rotation.y = q.yaw; o.scale.setScalar(1.15); g.add(o);
   }
   scene.add(g); return { c, g, geo: { dispose() { geos.forEach(q => q.dispose()); } } };
 }
@@ -307,17 +325,17 @@ function step(dt) {
     P.trick.t += dt / .46;
     if (P.trick.t >= 1) { P.combo++; P.tricks++; P.pend += 150 * P.combo; toast(NAMES[P.trick.k] + (P.combo > 1 ? ' ×' + P.combo : '')); P.trick = null; }
   }
-  P.score += P.v * dt;
+  P.score += P.v * dt * .5;
   for (const it of items) {
     if (!it.on || !it.g) continue;
     if (it.moving) { it.x = clamp(it.x0 + Math.sin(P.s / 16 + it.ph) * 2.6, -p.w + 1, p.w - 1); const q = at(it.s); put(it.g.position, q, it.x, q.y); }
     const ds = it.s - P.s; if (ds > 3 || ds < -2) continue;
     const dx = Math.abs(it.x - P.x), dy = P.y - (at(it.s).y + it.h), near = Math.abs(ds) < 1.5;
     if (it.type === 'totem') {
-      if (Math.abs(ds) < 1.6 && dx < 1.65 && Math.abs(dy) < 1.7) {
+      if (Math.abs(ds) < 1.6 && dx < (it.wall ? 1.3 : 1.65) && Math.abs(dy) < 1.5) {
         if (P.boost > 0 || P.strong > 0 || P.slam) { P.smashed++; P.score += 200; smash(it); toast('Écrabouillé ! +200'); }
-        else if (P.inv <= 0) { smash(it); toast('Aïe\u00a0!'); hurt(.15); }
-      } else if (ds < -1.7 && !it.passed && dx < 1.6 && dy >= 1.7) { it.passed = true; P.score += 75; toast('Par-dessus ! +75'); }
+        else if (P.inv <= 0) { smash(it); toast('Aïe\u00a0!'); hurt(0); }
+      } else if (ds < -1.7 && !it.passed && dx < 1 && dy >= 1.5) { it.passed = true; P.score += 75; toast('Par-dessus ! +75'); }
     } else if (it.type === 'gate') {
       if (ds < 0) { it.on = false; const b = Math.round(lerp(BONUS0, BONUS1, clamp(P.s / 7000, 0, 1))); P.time += b; toast('+' + b + ' secondes'); beep(520, .5, 'triangle', 1560); }
     } else if (it.type === 'ring') {
