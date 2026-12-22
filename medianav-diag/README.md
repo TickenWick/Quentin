@@ -111,3 +111,8 @@ sur le PC au moment de la coupure. Le script n'écrit rien sur l'eMMC.
 
 `Cherche-Volume.bat` démarre p2 temporairement, fait changer le volume à la main et relève
 les fichiers et messages qui changent (`volume.sh`). Le script ne modifie aucun réglage.
+
+## Copie de l'interface
+
+`Copie-Interface.bat` démarre p2 temporairement et copie les écrans (QML) et les images
+sur une clé USB en FAT32, dossier `medianav-interface` (`interface.sh`). Seule la clé est écrite.
