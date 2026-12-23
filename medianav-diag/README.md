@@ -120,6 +120,11 @@ CarPlay, l'habillage du GPS (sans cartes, licences ni favoris) et les images du 
 qui manquaient. Seule la clé est écrite. Les fichiers de plus de 20 Mo sont coupés (`.p10`, `.p11`...).
 Les journaux peuvent contenir des données du téléphone : ne pas les publier.
 
+## Fichiers trop lourds à envoyer
+
+`Decouper.bat` coupe en morceaux de 20 Mo (`.p10`, `.p11`...), dans `a-envoyer`, les gros fichiers
+des dossiers `medianav-interface` et `medianav-bilan`, ou le fichier glissé dessus.
+
 ## Copie de l'interface
 
 `Copie-Interface.bat` démarre p2 temporairement et copie les écrans (QML) et les images
