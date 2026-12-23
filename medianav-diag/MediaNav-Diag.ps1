@@ -1,9 +1,9 @@
 ﻿# Diagnostic Media Nav par le port série. Avec les options de lecture, n'écrit rien sur l'eMMC
 # (-Theme, -SansTheme, -VolumeFixe et -SansVolumeFixe écrivent aussi, uniquement sur p3 et p7.)
-# (-TestP2, -CarPlay, -Volume, -Volume4 et -Interface démarrent l'appareil normalement, et il écrit alors ses propres données).
+# (-TestP2, -CarPlay, -Volume, -Volume4, -Interface et -Bilan démarrent l'appareil normalement, et il écrit alors ses propres données).
 # Compatible Windows PowerShell 5.1 (fourni avec Windows 10 et 11).
 param([string]$Port, [int]$Vitesse = 115200, [string]$Mode, [string]$Dossier = $PSScriptRoot,
-      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [switch]$Volume4, [switch]$Interface, [switch]$Theme, [switch]$SansTheme, [switch]$VolumeFixe, [switch]$SansVolumeFixe, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
+      [switch]$TestP2, [switch]$Reparer, [switch]$CarPlay, [switch]$Volume, [switch]$Volume4, [switch]$Interface, [switch]$Bilan, [switch]$Theme, [switch]$SansTheme, [switch]$VolumeFixe, [switch]$SansVolumeFixe, [int]$Minutes = 25, [int]$Apres = 60, [string]$Accord, [int]$Duree = 120, [int]$Endurance = 300, [int]$Silence = 180)
 $ErrorActionPreference = 'Stop'
 $script:tampon = ''
 $journal = New-Object Text.StringBuilder
@@ -209,6 +209,7 @@ try {
     elseif ($Volume) { Write-Host '=== Recherche du réglage de volume (lecture seule) ===' -ForegroundColor Cyan }
     elseif ($Volume4) { Write-Host '=== Contrôle du volume au démarrage (n''installe rien) ===' -ForegroundColor Cyan }
     elseif ($Interface) { Write-Host '=== Copie de l''interface sur une clé USB ===' -ForegroundColor Cyan }
+    elseif ($Bilan) { Write-Host '=== Bilan CarPlay et GPS sur une clé USB (lecture seule) ===' -ForegroundColor Cyan }
     elseif ($Theme) { Write-Host '=== Installation du nouveau thème ===' -ForegroundColor Cyan }
     elseif ($SansTheme) { Write-Host '=== Retour à l''interface d''origine ===' -ForegroundColor Cyan }
     elseif ($VolumeFixe) { Write-Host '=== Volume 4 à chaque démarrage : installation ===' -ForegroundColor Cyan }
@@ -220,6 +221,7 @@ try {
     if ($Volume) { $nom = 'volume.sh' }
     if ($Volume4) { $nom = 'controle-volume.sh' }
     if ($Interface) { $nom = 'interface.sh' }
+    if ($Bilan) { $nom = 'bilan.sh' }
     $act = ''
     if ($Theme) { $act = 'poser' }
     if ($SansTheme) { $act = 'retirer' }
@@ -402,9 +404,9 @@ try {
         $code = 0
         return
     }
-    if ($Interface) {
+    if ($Interface -or $Bilan) {
         $script:tampon = ''
-        $serie.Write("umount /proc; sh /dev/interface.sh < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
+        $serie.Write("umount /proc; sh /dev/$nom < /dev/null > /dev/null 2>&1 & exec /sbin/init.early`n")
         Write-Host "L'autoradio démarre normalement. S'il demande le code antivol, saisis-le."
         Write-Host 'Attends la consigne avant de brancher la clé USB.'
         if (-not (Suivre { $script:tampon -match 'MND (PRET|ERREUR [^\r\n]+)[\r\n]' } 300)) { throw "La copie n'a pas démarré." }
@@ -421,7 +423,8 @@ try {
         if ($script:tampon -match 'MND ERREUR ([^\r\n]+)') { throw "$($Matches[1])." }
         if (-not $fini) { throw 'La copie ne s''est pas terminée en 20 minutes.' }
         Write-Host 'TERMINÉ. Retire la clé et branche-la sur le PC.' -ForegroundColor Green
-        Write-Host 'Envoie d''abord 0-liste.txt et 1-textes.tar.gz (dossier medianav-interface).'
+        if ($Bilan) { Write-Host 'Envoie tous les fichiers du dossier medianav-bilan.' }
+        else { Write-Host 'Envoie d''abord 0-liste.txt et 1-textes.tar.gz (dossier medianav-interface).' }
         $code = 0
         return
     }

@@ -112,6 +112,14 @@ sur le PC au moment de la coupure. Le script n'écrit rien sur l'eMMC.
 `Cherche-Volume.bat` démarre p2 temporairement, fait changer le volume à la main et relève
 les fichiers et messages qui changent (`volume.sh`). Le script ne modifie aucun réglage.
 
+## Bilan CarPlay et GPS
+
+`Bilan.bat` démarre p2 temporairement et copie sur une clé USB en FAT32, dossier
+`medianav-bilan` (`bilan.sh`) : les journaux internes DLT de `/log_emmc`, le programme
+CarPlay, l'habillage du GPS (sans cartes, licences ni favoris) et les images du thème
+qui manquaient. Seule la clé est écrite. Les fichiers de plus de 20 Mo sont coupés (`.p10`, `.p11`...).
+Les journaux peuvent contenir des données du téléphone : ne pas les publier.
+
 ## Copie de l'interface
 
 `Copie-Interface.bat` démarre p2 temporairement et copie les écrans (QML) et les images
