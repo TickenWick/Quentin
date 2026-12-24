@@ -45,5 +45,8 @@ Si l'autre bol n'apparaît pas, saisissez son adresse IP dans les réglages.
 - Bol vidé ou lavé : noté à part, jamais compté comme mangé.
 - L'évaporation de l'eau, très lente, est ignorée.
 - Alertes par l'application ntfy : rien mangé ou bu depuis 24 h, eau presque vide.
+- Rappel quotidien (18 h par défaut, réglable) si l'eau n'a pas été changée dans la journée.
+- Eau changée : bol retiré au moins 20 s puis reposé rempli, ou reposé vide puis rempli, ou bouton
+  « J'ai changé l'eau ». Compléter le bol en place ne compte pas. Une confirmation est envoyée.
 
 Test sur PC, depuis `firmware/` : `g++ -std=c++17 -Isrc test/test_bol.cpp -o /tmp/t && /tmp/t`

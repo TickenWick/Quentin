@@ -25,6 +25,7 @@ summary{cursor:pointer;min-height:32px}#msg{position:sticky;bottom:12px;backgrou
 <label>Ce bol contient<select name="type"><option value="croquettes">Croquettes</option><option value="eau">Eau</option></select></label>
 <label>Ration de croquettes par jour (g)<input name="objectif" type="number" min="5" max="150" step="0.5" required></label>
 <label>Alerte quand il reste moins de (ml d'eau)<input name="seuilBas" type="number" min="0" max="300" required></label>
+<label>Rappel pour changer l'eau<select name="rappel"><option value="-1">Jamais</option></select></label>
 <label>Sujet ntfy pour les alertes (facultatif)<input name="ntfy" maxlength="64" pattern="[A-Za-z0-9_\-]*"></label>
 <label>Adresse de l'autre bol (vide : automatique)<input name="autre" maxlength="64" placeholder="192.168.1.20"></label>
 <button class="plein">Enregistrer</button></form></details></section>
@@ -39,11 +40,12 @@ const eau=x=>x.type=='eau',u=x=>eau(x)?'ml':'g',q=(x,v)=>n(v,eau(x)?0:1)+' '+u(x
 function dire(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('msg').hidden=true,5000)}
 const lire=(b,p)=>fetch(b+'/api/'+p,{signal:AbortSignal.timeout(4000)});
 async function post(p,d={},ok){try{const r=await fetch('/api/'+p,{method:'POST',headers:{'X-Bol':'1'},body:new URLSearchParams(d)}),j=await r.json();if(!r.ok)return dire(j.erreur||'Refusé');dire(j.redemarrage?'Redémarrage en cours.':ok);if(!j.redemarrage){moi=j;voir('moi',j)}}catch(_){dire('Le bol ne répond pas.')}}
-function voir(k,x){let c=cartes[k];if(!c){c=cartes[k]=document.createElement('section');c.innerHTML='<h2></h2><div class="gris"></div><div class="grand"></div><div class="jauge"><i></i></div><p class="a"></p><p class="gris petit d"></p><div class="g"></div><details><summary>Voir les chiffres</summary><table></table></details>';$('bols').append(c)}
+function voir(k,x){let c=cartes[k];if(!c){c=cartes[k]=document.createElement('section');c.innerHTML='<h2></h2><div class="gris"></div><div class="grand"></div><div class="jauge"><i></i></div><p class="a"></p><p class="c" hidden></p><button class="k" hidden>J\'ai changé l\'eau</button><p class="gris petit d"></p><div class="g"></div><details><summary>Voir les chiffres</summary><table></table></details>';$('bols').append(c);c.querySelector('.k').onclick=()=>post('change',{},'Changement noté.')}
  const f=s=>c.querySelector(s);f('h2').textContent=eau(x)?'Eau':'Croquettes';f('.gris').textContent=eau(x)?"Bu aujourd'hui":"Mangé aujourd'hui";f('.grand').textContent=q(x,x.pris);
  f('.jauge').hidden=eau(x);f('.jauge i').style.width=Math.min(100,100*x.pris/x.objectif)+'%';
  const s={balance:'La balance ne répond pas.',demarrage:'Pesée en cours…',visite:'Votre chat est au bol.',absent:'Bol retiré.',repos:'Dans le bol : '+q(x,x.contenu)}[x.etat];
  const rest=x.objectif-x.ajoute;f('.a').textContent=!x.etalonne?'Balance à étalonner (voir Mise en service).':s+(eau(x)?'':rest>=.5?`. Encore ${q(x,rest)} à donner aujourd'hui.`:rest>-3?'. Ration du jour donnée.':`. Ration dépassée de ${q(x,-rest)}.`);
+ f('.c').hidden=!eau(x);f('.k').hidden=!eau(x)||x.changee||k!='moi';if(eau(x)){const h=x.changeLe&&new Date(x.changeLe*1000);f('.c').innerHTML='<b></b>';f('b').textContent=x.changee?"✓ Eau changée aujourd'hui à "+h.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):"Eau à changer aujourd'hui"+(h?' (dernière fois : '+h.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})+')':'')}
  f('.d').textContent=x.dernierPris?'Dernier passage : '+new Date(x.dernierPris*1000).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'';
  if(k=='moi')$('brut').textContent=x.etalonne?n(x.brut,1)+' g':'non étalonnée'}
 const csv=t=>t.trim().split('\n').filter(Boolean).map(l=>l.split(','));
@@ -58,7 +60,7 @@ function graphe(k,x,t){const j=csv(t).map(([d,a,p])=>({d:jm(d),a:+a,p:+p}));if(x
   if((l.length-1-i)%Math.ceil(44/w)==0)s+=`<text x="${X+L/2}" y="${H-5}" text-anchor="middle">${z.auj?'auj.':z.d}</text>`;s+=`<rect data-i="${i}" x="${G+w*i}" y="0" width="${w}" height="${H-B}" fill="transparent"/>`});
  if(o)s+=`<line x1="${G}" x2="${W}" y1="${y(o)}" y2="${y(o)}" stroke="var(--gris)" stroke-width="1.5" stroke-dasharray="6 4" pointer-events="none"/><text x="${W}" y="11" text-anchor="end">- - Ration ${n(o,1)} g</text>`;
  g.innerHTML=s+'</svg><div class="b" hidden></div>';const b=g.querySelector('.b');g.querySelectorAll('rect').forEach(r=>{r.onpointerenter=()=>{const z=l[r.dataset.i];b.textContent=`${z.d} : ${q(x,z.p)} ${eau(x)?'bus':'mangés'}, ${q(x,z.a)} donnés`;b.hidden=false;b.style.left=Math.max(0,Math.min(W-b.offsetWidth,G+w*(+r.dataset.i+.5)-b.offsetWidth/2))+'px'};r.onpointerleave=()=>b.hidden=true})}
-const mots=x=>({pris:eau(x)?'Bu':'Mangé',ajout:eau(x)?'Eau ajoutée':'Croquettes ajoutées',vide:eau(x)?'Eau vidée':'Croquettes retirées',retire:eau(x)?"Bol d'eau retiré":'Bol de croquettes retiré'});
+const mots=x=>({pris:eau(x)?'Bu':'Mangé',ajout:eau(x)?'Eau ajoutée':'Croquettes ajoutées',vide:eau(x)?'Eau vidée':'Croquettes retirées',change:'Eau changée',retire:eau(x)?"Bol d'eau retiré":'Bol de croquettes retiré'});
 async function etats(){if(document.hidden)return;try{moi=await(await lire('','etat')).json();voir('moi',moi)}catch(_){dire('Ce bol ne répond pas.');return}
  if(!lui){const a=reg&&reg.autre||(eau(moi)?'croquettes.local':'eau.local');lui='http://'+a}
  try{const x=await(await lire(lui,'etat')).json();if(x.type!=moi.type||reg.autre){voir('lui',x);cartes.lui.x=x}}catch(_){}}
@@ -68,7 +70,7 @@ async function histo(){const l=[];for(const[k,b,x]of[['moi','',moi],['lui',lui,c
 $('fr').onsubmit=v=>{v.preventDefault();reg.autre=$('fr').autre.value.trim();lui=null;post('reglages',Object.fromEntries(new FormData($('fr'))),'Réglages enregistrés.')};
 $('fw').onsubmit=v=>{v.preventDefault();post('wifi',Object.fromEntries(new FormData($('fw'))))};
 $('tare').onclick=()=>post('tare',{},'Tare faite.');$('etal').onclick=()=>post('etalonner',{g:$('pk').value},'Balance étalonnée.');
-(async()=>{try{reg=await(await lire('','reglages')).json()}catch(_){reg={}}await etats();if(moi){const f=$('fr');f.type.value=moi.type;f.objectif.value=moi.objectif;f.seuilBas.value=reg.seuilBas;f.ntfy.value=reg.ntfy||'';f.autre.value=reg.autre||'';$('fw').ssid.value=reg.ssid||'';if(!moi.etalonne)$('mise').open=true}
+(async()=>{try{reg=await(await lire('','reglages')).json()}catch(_){reg={}}await etats();if(moi){const f=$('fr');f.type.value=moi.type;f.objectif.value=moi.objectif;f.seuilBas.value=reg.seuilBas;for(let h=0;h<24;h++)f.rappel.add(new Option(h+' h',h));f.rappel.value=reg.rappel??18;f.ntfy.value=reg.ntfy||'';f.autre.value=reg.autre||'';$('fw').ssid.value=reg.ssid||'';if(!moi.etalonne)$('mise').open=true}
  await histo();setInterval(etats,4000);setInterval(histo,60000);onresize=histo})();
 </script></body></html>
 )HTML";

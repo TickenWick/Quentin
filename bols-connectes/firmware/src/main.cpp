@@ -30,6 +30,9 @@ static String ssid, motDePasse, ntfy, autre, aNotifier;
 struct Jour { int32_t date = 0; float ajoute = 0, pris = 0; };
 static Jour jour;
 static uint32_t dernierPris = 0;
+static uint32_t changeLe = 0;      // dernier changement d'eau
+static int rappel = 18;            // heure du rappel de changement d'eau ; -1 = aucun
+static int32_t rappelFait = 0;     // date du dernier rappel envoyé
 static bool heureValide = false, apActif = false, alerteJeune = false, alerteBas = false;
 static volatile bool ntpRecu = false;
 
@@ -78,10 +81,10 @@ static float poids(bool *stable = nullptr) {
 }
 
 // ------------------------------------------------------------- Journal
-static int32_t dateLocale() {
-  const time_t t = time(nullptr);
+static int32_t dateLocale(time_t t = time(nullptr), int *heure = nullptr) {
   struct tm l;
   localtime_r(&t, &l);
+  if (heure) *heure = l.tm_hour;
   return (l.tm_year + 1900) * 10000 + (l.tm_mon + 1) * 100 + l.tm_mday;
 }
 static void ajouterLigne(const char *chemin, const String &ligne) {
@@ -110,15 +113,48 @@ static void nouveauJour() {
   jour.date = d;
   sauverJour();
 }
-static void notifier() {
-  if (aNotifier.isEmpty() || WiFi.status() != WL_CONNECTED) return;
-  const String m = aNotifier;
-  aNotifier = "";
+static void alerter(const char *m) {
   if (ntfy.isEmpty()) return;
+  if (aNotifier.length() > 300) aNotifier = "";
+  if (!aNotifier.isEmpty()) aNotifier += "\n";
+  aNotifier += m;
+}
+static void notifier() {
+  static uint32_t essai = 0;
+  if (aNotifier.isEmpty() || WiFi.status() != WL_CONNECTED) return;
+  if (essai && millis() - essai < 60000) return;  // échec récent : nouvel essai chaque minute
   HTTPClient h;
   h.setConnectTimeout(3000);
   h.setTimeout(3000);
-  if (h.begin("http://ntfy.sh/" + ntfy)) { h.POST(m); h.end(); }
+  int code = 0;
+  if (h.begin("http://ntfy.sh/" + ntfy)) { code = h.POST(aNotifier); h.end(); }
+  if (code == 200) { aNotifier = ""; essai = 0; }
+  else essai = millis() | 1;
+}
+static bool eauChangee() { return changeLe && dateLocale(changeLe) == dateLocale(); }
+static void noterChangement() {
+  if (!heureValide) return;
+  changeLe = time(nullptr);
+  prefs.putUInt("changeLe", changeLe);
+  noter("change", 0);
+  alerter("Eau changée. Prochain rappel demain si besoin.");
+}
+// Changée = bol retiré au moins 20 s puis reposé rempli, ou reposé vide puis rempli
+// sur place. Un simple complément versé dans le bol en place ne compte pas.
+static void suivreChangement(Bol::Etat avant, const Evenement &e) {
+  static uint32_t retireA = 0;
+  static bool reposeVide = false;
+  if (!eau) return;
+  const float plein = seuilBas + 20;
+  if (avant != Bol::ABSENT && bol.etat == Bol::ABSENT) retireA = millis();
+  if (avant == Bol::ABSENT && bol.etat == Bol::REPOS) {
+    const bool longtemps = millis() - retireA >= 26000;  // 20 s + stabilisation
+    reposeVide = bol.contenu() < 10;
+    if (longtemps && bol.contenu() >= plein) noterChangement();
+  } else if (reposeVide && e.type == Evenement::AJOUT && bol.contenu() >= plein) {
+    reposeVide = false;
+    noterChangement();
+  }
 }
 static void traiter(const Evenement &e) {
   if (e.type == Evenement::RIEN) return;
@@ -140,11 +176,20 @@ static void traiter(const Evenement &e) {
 static void surveiller() {
   if (eau && bol.etat == Bol::REPOS) {
     if (bol.contenu() >= seuilBas + 20) alerteBas = false;
-    else if (bol.contenu() < seuilBas && !alerteBas) { alerteBas = true; aNotifier = "Le bol d'eau est presque vide."; }
+    else if (bol.contenu() < seuilBas && !alerteBas) { alerteBas = true; alerter("Le bol d'eau est presque vide."); }
   }
   if (heureValide && dernierPris && !alerteJeune && time(nullptr) - dernierPris > 24 * 3600) {
     alerteJeune = true;
-    aNotifier = eau ? "Rien n'a été bu depuis 24 h." : "Rien n'a été mangé depuis 24 h.";
+    alerter(eau ? "Rien n'a été bu depuis 24 h." : "Rien n'a été mangé depuis 24 h.");
+  }
+  if (eau && heureValide && rappel >= 0) {
+    int h;
+    const int32_t d = dateLocale(time(nullptr), &h);
+    if (h >= rappel && rappelFait != d && !eauChangee()) {
+      rappelFait = d;
+      prefs.putInt("rappelFait", d);
+      alerter("Pensez à changer l'eau du chat aujourd'hui.");
+    }
   }
 }
 
@@ -170,6 +215,7 @@ static String etatJson() {
   r += ",\"ajoute\":" + String(jour.ajoute, 1) + ",\"pris\":" + String(jour.pris, 1);
   r += ",\"objectif\":" + String(objectif, 1);
   r += ",\"dernierPris\":" + String(dernierPris);
+  r += ",\"changeLe\":" + String(changeLe) + ",\"changee\":" + String(heureValide && eauChangee() ? "true" : "false");
   r += ",\"etalonne\":" + String(echelle != 0 ? "true" : "false");
   return r + "}";
 }
@@ -219,7 +265,7 @@ static void routes() {
   web.on("/api/evenements", HTTP_GET, []() { envoyerCsv("/evenements.csv"); });
   web.on("/api/reglages", HTTP_GET, []() {  // privé : pas lisible depuis un autre site
     web.send(200, "application/json", "{\"ntfy\":" + json(ntfy) + ",\"autre\":" + json(autre) + ",\"ssid\":" + json(ssid) +
-                                          ",\"seuilBas\":" + String(seuilBas, 0) + "}");
+                                          ",\"seuilBas\":" + String(seuilBas, 0) + ",\"rappel\":" + String(rappel) + "}");
   });
   action("/api/tare", []() {
     int32_t e;
@@ -242,11 +288,21 @@ static void routes() {
     bol.redemarrer(millis());
     repondre();
   });
+  action("/api/change", []() {
+    if (!eau) return repondre("Ce bol contient des croquettes.");
+    if (!heureValide) return repondre("L'heure n'est pas encore connue : vérifiez le Wi-Fi.");
+    noterChangement();
+    repondre();
+  });
   action("/api/reglages", []() {
     const float o = web.arg("objectif").toFloat(), b = web.arg("seuilBas").toFloat();
     if (!(o >= 5 && o <= 150)) return repondre("La ration doit être entre 5 et 150 g.");
     if (!(b >= 0 && b <= 300)) return repondre("Le seuil d'eau doit être entre 0 et 300 ml.");
+    const int h = web.arg("rappel").toInt();
+    if (h < -1 || h > 23) return repondre("Heure de rappel invalide.");
     objectif = o;
+    rappel = h;
+    prefs.putInt("rappel", rappel);
     seuilBas = b;
     ntfy = nettoyer(web.arg("ntfy"), "-_");
     autre = nettoyer(web.arg("autre"), "-.");
@@ -301,6 +357,9 @@ void setup() {
   echelle = prefs.getFloat("echelle", 0);
   zero = prefs.getInt("zero", 0);
   dernierPris = prefs.getUInt("prisLe", 0);
+  changeLe = prefs.getUInt("changeLe", 0);
+  rappel = prefs.getInt("rappel", 18);
+  rappelFait = prefs.getInt("rappelFait", 0);
   ntfy = prefs.getString("ntfy", "");
   autre = prefs.getString("autre", "");
   ssid = prefs.getString("ssid", "");
@@ -327,7 +386,10 @@ void loop() {
   if (lireHX711() && nBrut == N && echelle != 0) {
     bool stable = false;
     const float m = poids(&stable);
-    traiter(bol.maj(millis(), m, stable));
+    const Bol::Etat avant = bol.etat;
+    const Evenement e = bol.maj(millis(), m, stable);
+    traiter(e);
+    suivreChangement(avant, e);
   }
   static uint32_t derniere = 0;
   if (millis() - derniere >= 1000) {
