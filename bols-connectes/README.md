@@ -5,7 +5,7 @@ Les croquettes sont versées à la main ; la page indique ce qu'il reste à donn
 
 Modèle 3D et montage : <https://claude.ai/artifact/PqUHVmCP5SnXL5KcPP89HC> (page privée de son propriétaire).
 
-Chaque support contient une carte ESP32-C3 SuperMini, un module HX711 et un capteur de poids à barre 3 kg,
+Chaque support contient une carte ESP32-C3 SuperMini, un module HX711 et un capteur de poids à barre 3 ou 5 kg,
 alimentés par un chargeur USB-C 5 V. Le programme est le même pour l'eau et les croquettes.
 
 ## Câblage

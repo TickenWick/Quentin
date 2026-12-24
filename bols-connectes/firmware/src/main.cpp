@@ -34,7 +34,8 @@ static volatile bool ntpRecu = false;
 
 // ------------------------------------------------------------- Balance
 static portMUX_TYPE verrou = portMUX_INITIALIZER_UNLOCKED;
-constexpr int N = 10;
+constexpr int N = 15;  // 1,5 s de mesures
+constexpr float BOUGE = 2.0f;  // dispersion en g au-delà de laquelle le chat touche le bol
 static int32_t brut[N];
 static int nBrut = 0, iBrut = 0;
 static uint32_t derniereMesure = 0;
@@ -66,13 +67,13 @@ static int32_t mediane(int32_t *ecart = nullptr) {
   std::copy(brut, brut + N, t);
   std::sort(t, t + N);
   if (ecart) *ecart = t[N - 2] - t[1];
-  return (t[N / 2 - 1] + t[N / 2]) / 2;
+  return t[N / 2];
 }
 static float poids(bool *stable = nullptr) {
   int32_t e;
   const int32_t m = mediane(&e);
   if (echelle == 0) return 0;
-  if (stable) *stable = e / std::fabs(echelle) < 0.8f;
+  if (stable) *stable = e / std::fabs(echelle) < BOUGE;
   return (m - zero) / echelle;
 }
 
@@ -225,7 +226,7 @@ static void routes() {
     int32_t e;
     if (!balanceOK()) return repondre("La balance ne répond pas : vérifiez le câblage du HX711.");
     const int32_t m = mediane(&e);
-    if (echelle != 0 && e / std::fabs(echelle) > 0.8f) return repondre("Le poids bouge : réessayez sans toucher le bol.");
+    if (echelle != 0 && e / std::fabs(echelle) > BOUGE) return repondre("Le poids bouge : réessayez sans toucher le bol.");
     zero = m;
     prefs.putInt("zero", zero);
     bol.redemarrer(millis());
