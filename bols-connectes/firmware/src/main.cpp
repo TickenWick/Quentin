@@ -1,7 +1,6 @@
 // Balance connectée pour bol de chat. Le même programme sert aux croquettes et à l'eau.
 #include <Arduino.h>
 #include <ESPmDNS.h>
-#include <HTTPClient.h>
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <WebServer.h>
@@ -23,17 +22,14 @@ static WebServer web(80);
 static Bol bol;
 static bool eau = false;          // false = croquettes
 static float objectif = 55;       // g par jour (croquettes)
-static float seuilBas = 50;       // ml (eau)
 static float echelle = 0;         // points par gramme ; 0 = non étalonné
 static int32_t zero = 0;
-static String ssid, motDePasse, ntfy, autre, aNotifier;
+static String ssid, motDePasse, autre;
 struct Jour { int32_t date = 0; float ajoute = 0, pris = 0; };
 static Jour jour;
 static uint32_t dernierPris = 0;
 static uint32_t changeLe = 0;      // dernier changement d'eau
-static int rappel = 18;            // heure du rappel de changement d'eau ; -1 = aucun
-static int32_t rappelFait = 0;     // date du dernier rappel envoyé
-static bool heureValide = false, apActif = false, alerteJeune = false, alerteBas = false;
+static bool heureValide = false, apActif = false;
 static volatile bool ntpRecu = false;
 
 // ------------------------------------------------------------- Balance
@@ -81,10 +77,9 @@ static float poids(bool *stable = nullptr) {
 }
 
 // ------------------------------------------------------------- Journal
-static int32_t dateLocale(time_t t = time(nullptr), int *heure = nullptr) {
+static int32_t dateLocale(time_t t = time(nullptr)) {
   struct tm l;
   localtime_r(&t, &l);
-  if (heure) *heure = l.tm_hour;
   return (l.tm_year + 1900) * 10000 + (l.tm_mon + 1) * 100 + l.tm_mday;
 }
 static void ajouterLigne(const char *chemin, const String &ligne) {
@@ -113,31 +108,12 @@ static void nouveauJour() {
   jour.date = d;
   sauverJour();
 }
-static void alerter(const char *m) {
-  if (ntfy.isEmpty()) return;
-  if (aNotifier.length() > 300) aNotifier = "";
-  if (!aNotifier.isEmpty()) aNotifier += "\n";
-  aNotifier += m;
-}
-static void notifier() {
-  static uint32_t essai = 0;
-  if (aNotifier.isEmpty() || WiFi.status() != WL_CONNECTED) return;
-  if (essai && millis() - essai < 60000) return;  // échec récent : nouvel essai chaque minute
-  HTTPClient h;
-  h.setConnectTimeout(3000);
-  h.setTimeout(3000);
-  int code = 0;
-  if (h.begin("http://ntfy.sh/" + ntfy)) { code = h.POST(aNotifier); h.end(); }
-  if (code == 200) { aNotifier = ""; essai = 0; }
-  else essai = millis() | 1;
-}
 static bool eauChangee() { return changeLe && dateLocale(changeLe) == dateLocale(); }
 static void noterChangement() {
   if (!heureValide) return;
   changeLe = time(nullptr);
   prefs.putUInt("changeLe", changeLe);
   noter("change", 0);
-  alerter("Eau changée. Prochain rappel demain si besoin.");
 }
 // Changée = bol retiré au moins 20 s puis reposé rempli, ou reposé vide puis rempli
 // sur place. Un simple complément versé dans le bol en place ne compte pas.
@@ -145,7 +121,7 @@ static void suivreChangement(Bol::Etat avant, const Evenement &e) {
   static uint32_t retireA = 0;
   static bool reposeVide = false;
   if (!eau) return;
-  const float plein = seuilBas + 20;
+  constexpr float plein = 70;  // ml
   if (avant != Bol::ABSENT && bol.etat == Bol::ABSENT) retireA = millis();
   if (avant == Bol::ABSENT && bol.etat == Bol::REPOS) {
     const bool longtemps = millis() - retireA >= 26000;  // 20 s + stabilisation
@@ -160,7 +136,6 @@ static void traiter(const Evenement &e) {
   if (e.type == Evenement::RIEN) return;
   if (e.type == Evenement::PRIS) {
     jour.pris += e.g;
-    alerteJeune = false;
     if (heureValide) { dernierPris = time(nullptr); prefs.putUInt("prisLe", dernierPris); }
     noter("pris", e.g);
   } else if (e.type == Evenement::AJOUT) {
@@ -173,26 +148,6 @@ static void traiter(const Evenement &e) {
   }
   sauverJour();
 }
-static void surveiller() {
-  if (eau && bol.etat == Bol::REPOS) {
-    if (bol.contenu() >= seuilBas + 20) alerteBas = false;
-    else if (bol.contenu() < seuilBas && !alerteBas) { alerteBas = true; alerter("Le bol d'eau est presque vide."); }
-  }
-  if (heureValide && dernierPris && !alerteJeune && time(nullptr) - dernierPris > 24 * 3600) {
-    alerteJeune = true;
-    alerter(eau ? "Rien n'a été bu depuis 24 h." : "Rien n'a été mangé depuis 24 h.");
-  }
-  if (eau && heureValide && rappel >= 0) {
-    int h;
-    const int32_t d = dateLocale(time(nullptr), &h);
-    if (h >= rappel && rappelFait != d && !eauChangee()) {
-      rappelFait = d;
-      prefs.putInt("rappelFait", d);
-      alerter("Pensez à changer l'eau du chat aujourd'hui.");
-    }
-  }
-}
-
 // ------------------------------------------------------------- Web
 static String json(const String &s) {
   String r = "\"";
@@ -264,8 +219,7 @@ static void routes() {
   web.on("/api/jours", HTTP_GET, []() { envoyerCsv("/jours.csv"); });
   web.on("/api/evenements", HTTP_GET, []() { envoyerCsv("/evenements.csv"); });
   web.on("/api/reglages", HTTP_GET, []() {  // privé : pas lisible depuis un autre site
-    web.send(200, "application/json", "{\"ntfy\":" + json(ntfy) + ",\"autre\":" + json(autre) + ",\"ssid\":" + json(ssid) +
-                                          ",\"seuilBas\":" + String(seuilBas, 0) + ",\"rappel\":" + String(rappel) + "}");
+    web.send(200, "application/json", "{\"autre\":" + json(autre) + ",\"ssid\":" + json(ssid) + "}");
   });
   action("/api/tare", []() {
     int32_t e;
@@ -295,20 +249,11 @@ static void routes() {
     repondre();
   });
   action("/api/reglages", []() {
-    const float o = web.arg("objectif").toFloat(), b = web.arg("seuilBas").toFloat();
+    const float o = web.arg("objectif").toFloat();
     if (!(o >= 5 && o <= 150)) return repondre("La ration doit être entre 5 et 150 g.");
-    if (!(b >= 0 && b <= 300)) return repondre("Le seuil d'eau doit être entre 0 et 300 ml.");
-    const int h = web.arg("rappel").toInt();
-    if (h < -1 || h > 23) return repondre("Heure de rappel invalide.");
     objectif = o;
-    rappel = h;
-    prefs.putInt("rappel", rappel);
-    seuilBas = b;
-    ntfy = nettoyer(web.arg("ntfy"), "-_");
     autre = nettoyer(web.arg("autre"), "-.");
     prefs.putFloat("objectif", objectif);
-    prefs.putFloat("seuilBas", seuilBas);
-    prefs.putString("ntfy", ntfy);
     prefs.putString("autre", autre);
     const bool e = web.arg("type") == "eau";
     if (e != eau) { prefs.putBool("eau", e); return redemarrer(); }
@@ -353,14 +298,10 @@ void setup() {
   prefs.begin("bol");
   eau = prefs.getBool("eau", false);
   objectif = prefs.getFloat("objectif", 55);
-  seuilBas = prefs.getFloat("seuilBas", 50);
   echelle = prefs.getFloat("echelle", 0);
   zero = prefs.getInt("zero", 0);
   dernierPris = prefs.getUInt("prisLe", 0);
   changeLe = prefs.getUInt("changeLe", 0);
-  rappel = prefs.getInt("rappel", 18);
-  rappelFait = prefs.getInt("rappelFait", 0);
-  ntfy = prefs.getString("ntfy", "");
   autre = prefs.getString("autre", "");
   ssid = prefs.getString("ssid", "");
   motDePasse = prefs.getString("mdp", "");
@@ -397,8 +338,6 @@ void loop() {
     if (ntpRecu) { ntpRecu = false; heureValide = true; }
     if (heureValide) nouveauJour();
     gererWifi();
-    surveiller();
-    notifier();
   }
   delay(2);
 }

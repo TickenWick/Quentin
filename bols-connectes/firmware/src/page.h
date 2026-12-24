@@ -24,9 +24,6 @@ summary{cursor:pointer;min-height:32px}#msg{position:sticky;bottom:12px;backgrou
 <section><details id="reg"><summary><b>Réglages de ce bol</b></summary><form id="fr">
 <label>Ce bol contient<select name="type"><option value="croquettes">Croquettes</option><option value="eau">Eau</option></select></label>
 <label>Ration de croquettes par jour (g)<input name="objectif" type="number" min="5" max="150" step="0.5" required></label>
-<label>Alerte quand il reste moins de (ml d'eau)<input name="seuilBas" type="number" min="0" max="300" required></label>
-<label>Rappel pour changer l'eau<select name="rappel"><option value="-1">Jamais</option></select></label>
-<label>Sujet ntfy pour les alertes (facultatif)<input name="ntfy" maxlength="64" pattern="[A-Za-z0-9_\-]*"></label>
 <label>Adresse de l'autre bol (vide : automatique)<input name="autre" maxlength="64" placeholder="192.168.1.20"></label>
 <button class="plein">Enregistrer</button></form></details></section>
 <section><details id="mise"><summary><b>Mise en service de ce bol</b></summary>
@@ -70,7 +67,7 @@ async function histo(){const l=[];for(const[k,b,x]of[['moi','',moi],['lui',lui,c
 $('fr').onsubmit=v=>{v.preventDefault();reg.autre=$('fr').autre.value.trim();lui=null;post('reglages',Object.fromEntries(new FormData($('fr'))),'Réglages enregistrés.')};
 $('fw').onsubmit=v=>{v.preventDefault();post('wifi',Object.fromEntries(new FormData($('fw'))))};
 $('tare').onclick=()=>post('tare',{},'Tare faite.');$('etal').onclick=()=>post('etalonner',{g:$('pk').value},'Balance étalonnée.');
-(async()=>{try{reg=await(await lire('','reglages')).json()}catch(_){reg={}}await etats();if(moi){const f=$('fr');f.type.value=moi.type;f.objectif.value=moi.objectif;f.seuilBas.value=reg.seuilBas;for(let h=0;h<24;h++)f.rappel.add(new Option(h+' h',h));f.rappel.value=reg.rappel??18;f.ntfy.value=reg.ntfy||'';f.autre.value=reg.autre||'';$('fw').ssid.value=reg.ssid||'';if(!moi.etalonne)$('mise').open=true}
+(async()=>{try{reg=await(await lire('','reglages')).json()}catch(_){reg={}}await etats();if(moi){const f=$('fr');f.type.value=moi.type;f.objectif.value=moi.objectif;f.autre.value=reg.autre||'';$('fw').ssid.value=reg.ssid||'';if(!moi.etalonne)$('mise').open=true}
  await histo();setInterval(etats,4000);setInterval(histo,60000);onresize=histo})();
 </script></body></html>
 )HTML";
