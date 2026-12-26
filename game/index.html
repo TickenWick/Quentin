@@ -676,7 +676,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 23;
+const VERSION = 24;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -1014,9 +1014,11 @@ const laserZone = p => { const h = p.g * .45, top = p.cy - p.g / 2; return p.ls 
 // "charge" cells to shoot back. Each boss has more armour and attacks.
 function startBoss() {
   bossCount++; bossPending = false; turboLeft = 0;
-  const hp = 2 + bossCount;
+  const hp = 3 + Math.floor((bossCount - 1) / 2);      // 3, 3, 4, 4, 5…
   boss = { hp, max: hp, x: W + 140, y: H * .4, t: 0, fireT: 2, laserT: 4, laser: null, hitT: 0, lvl: bossCount };
   chargeT = 1.2;
+  // from the 2nd boss you start the fight with a free shield
+  if (bossCount >= 2 && !shieldOn) { shieldOn = true; floater('Bouclier offert', drone.x, drone.y - 40, '#58a6ff'); }
   toast('BOSS ! Attrape les éclairs turquoise pour lui tirer dessus');
   sfx.shield(); buzz(40, 'crash');
 }
@@ -1038,23 +1040,24 @@ function updateBoss(d, dt) {
   if (b.x > W) return;                                  // still arriving
   // aimed plasma balls: 1, then 3 in a fan from the 2nd boss
   if ((b.fireT -= d) <= 0) {
-    b.fireT = Math.max(.75, 1.6 - b.lvl * .15);
+    b.fireT = Math.max(1, 2.05 - b.lvl * .15);
     // shots fly straight ahead (no aiming); from boss 2, three parallel shots with gaps to slip through
-    const v = 250 + b.lvl * 25;
-    for (const dy of b.lvl >= 2 ? [-85, 0, 85] : [0])
+    const v = 230 + b.lvl * 20;
+    for (const dy of b.lvl >= 4 ? [-95, 0, 95] : b.lvl >= 2 ? [-55, 55] : [0])
       bullets.push({ x: b.x - 60, y: b.y + dy, vx: -v, vy: 0, r: 9 });
     tone(500, 200, .15, 'square', .04);
   }
-  // horizontal laser sweep from the 2nd boss: 1 s warning line, then 0.6 s beam
-  if (b.lvl >= 2 && !b.laser && (b.laserT -= d) <= 0) { b.laser = { y: drone.y, t: 0 }; b.laserT = Math.max(3, 5.5 - b.lvl * .4); }
+  // horizontal laser sweep from the 3rd boss: 1.4 s warning line, then 0.5 s beam
+  const LW = 1.4;
+  if (b.lvl >= 3 && !b.laser && (b.laserT -= d) <= 0) { b.laser = { y: drone.y, t: 0 }; b.laserT = Math.max(3.5, 6.5 - b.lvl * .4); }
   if (b.laser) {
     b.laser.t += d;
-    if (b.laser.t > 1 && b.laser.t < 1.6 && Math.abs(drone.y - b.laser.y) < 12 + drone.r && hurt()) return;
-    if (b.laser.t === d || (b.laser.t > 1 && b.laser.t - d <= 1)) tone(180, 90, .5, 'sawtooth', .08);
-    if (b.laser.t > 1.6) b.laser = null;
+    if (b.laser.t > LW && b.laser.t < LW + .5 && Math.abs(drone.y - b.laser.y) < 12 + drone.r && hurt()) return;
+    if (b.laser.t === d || (b.laser.t > LW && b.laser.t - d <= LW)) tone(180, 90, .5, 'sawtooth', .08);
+    if (b.laser.t > LW + .5) b.laser = null;
   }
   // charge cells to shoot back
-  if ((chargeT -= d) <= 0) { chargeT = 2.3; items.push({ x: W + 20, y: rnd(130, H - GROUND - 130), type: 'charge' }); }
+  if ((chargeT -= d) <= 0) { chargeT = 1.8; items.push({ x: W + 20, y: rnd(130, H - GROUND - 130), type: 'charge' }); }
   for (const bl of bullets) { bl.x += bl.vx * d; bl.y += bl.vy * d; }
   bullets = bullets.filter(bl => bl.x > -30 && bl.y > -30 && bl.y < H + 30);
   for (const bl of bullets) if ((bl.x - drone.x) ** 2 + (bl.y - drone.y) ** 2 < (bl.r + drone.r - 3) ** 2) { bl.dead = true; if (hurt()) return; }
@@ -1490,7 +1493,7 @@ function mine(m) {
 function drawBoss() {
   const b = boss;
   if (b.laser) {
-    if (b.laser.t < 1) { cx.globalAlpha = .4 + .4 * (Math.floor(t * 16) % 2); cx.fillStyle = '#ff3b6b'; cx.fillRect(0, b.laser.y - 1, b.x, 2); cx.globalAlpha = 1; }
+    if (b.laser.t < 1.4) { cx.globalAlpha = .4 + .4 * (Math.floor(t * 16) % 2); cx.fillStyle = '#ff3b6b'; cx.fillRect(0, b.laser.y - 1, b.x, 2); cx.globalAlpha = 1; }
     else { cx.shadowColor = '#ff3b6b'; cx.shadowBlur = 24; cx.fillStyle = '#ff3b6b'; cx.fillRect(0, b.laser.y - 12, b.x - 40, 24); cx.fillStyle = '#ffe0e8'; cx.fillRect(0, b.laser.y - 4, b.x - 40, 8); cx.shadowBlur = 0; }
   }
   cx.save(); cx.translate(b.x, b.y + Math.sin(t * 3) * 4);
