@@ -701,7 +701,7 @@ function diff() {
   const k = Math.min(1, score / 120); return k * k * (3 - 2 * k);
 }
 // ---------- adventure: levels with a goal, grouped in worlds (one scenery each) ----------
-let mode = 'endless', advLv = null, advI = 0, advPassed = 0, advOrbs = 0, advPerf = 0, advSpawned = 0, advBossDone = false;
+let mode = 'endless', advLv = null, advI = 0, advPassed = 0, advOrbs = 0, advPerf = 0, advSpawned = 0, advBossDone = false, advGoalDone = false;
 // in endless mode each obstacle appears from a score; in adventure, from a level
 const FEAT_AT = { mines: 12, turbo: 10, events: 10, moving: 25, hunter: 18, laser: 35, seeker: 40, flip: 30, close: 50 };
 const FEAT_LV = { mines: 2, events: 3, turbo: 4, moving: 7, hunter: 9, laser: 13, flip: 15, seeker: 19, close: 25 };
@@ -727,24 +727,29 @@ const advUnlocked = i => i === 0 || (advStars[i - 1] || 0) > 0;
 const advProg = () => { const g = advLv.goal; return g === 'pass' ? advPassed : g === 'orbs' ? advOrbs : g === 'perfect' ? advPerf : g === 'combo' ? bestCombo : advBossDone ? 1 : 0; };
 function advCheck() {
   if (mode !== 'adv' || state !== 'play') return;
-  if (advProg() >= advLv.n) return advEnd(true, 900);
+  // the goal can be reached early: the level still goes on to its last pylon (more orbs = more stars)
+  if (!advGoalDone && advProg() >= advLv.n) {
+    advGoalDone = true;
+    if (advLv.goal === 'boss') return advEnd(true, 900);
+    if (advPassed < advLv.limit) { toast('Objectif atteint ! Va jusqu\'au bout pour plus d\'étoiles', true); sfx.power(); buzz(20, 'perfect'); }
+  }
   if (advLv.goal === 'boss') { if (advPassed >= advLv.limit && !boss && !bossPending) { bossPending = true; toast('Le boss arrive !'); } return; }
-  if (advPassed >= advLv.limit) advEnd(false, 500, 'Plus de pylônes…');
+  if (advPassed >= advLv.limit) advEnd(advGoalDone, 900, 'Objectif pas atteint avant le dernier pylône.');
 }
 const starStr = n => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
-function advEnd(win, delay, why) {
-  state = win ? 'won' : 'over'; $('pause').style.display = 'none'; $('revive').classList.add('hide');
+function advEnd(win, delay, why, crashed) {
+  state = win && !crashed ? 'won' : 'over'; $('pause').style.display = 'none'; $('revive').classList.add('hide');
   bankOrbs();
   const L = advLv, st = win ? 1 + (advOrbs >= L.s2) + (advOrbs >= L.s3) : 0, prev = advStars[L.i] || 0;
   let reward = 0;
   if (st > prev) { reward = (st - prev) * 5 + (prev === 0 ? 5 : 0); advStars[L.i] = st; store.set('adv', advStars); earn(reward); }
-  if (win) { sfx.perfect(8); buzz([20, 30, 40], 'perfect'); burst(drone.x, drone.y, '#ffd166', 40, 360, 1); }
+  if (win && !crashed) { sfx.perfect(8); buzz([20, 30, 40], 'perfect'); burst(drone.x, drone.y, '#ffd166', 40, 360, 1); }
   checkAch(); menuCounts();
   setTimeout(() => {
     $('endTitle').textContent = win ? 'Niveau ' + (L.i + 1) + ' réussi !' : 'Raté…';
     $('endStars').innerHTML = starStr(st);
     $('endGoal').textContent = L.desc + '  ·  ' + Math.min(advProg(), L.n) + '/' + L.n;
-    $('endInfo').textContent = (win ? (st < 3 ? 'Ramasse plus d\'orbes pour plus d\'étoiles (★★ ' + L.s2 + ', ★★★ ' + L.s3 + ').' : 'Parfait, 3 étoiles !') : (why || 'Ton drone s\'est écrasé.')) + (reward ? '  +' + reward + ' orbes' : '');
+    $('endInfo').textContent = (win ? (crashed ? 'Objectif atteint avant le crash. ' : '') + (st < 3 ? 'Ramasse plus d\'orbes pour plus d\'étoiles (★★ ' + L.s2 + ', ★★★ ' + L.s3 + ').' : 'Parfait, 3 étoiles !') : (why || 'Ton drone s\'est écrasé.')) + (reward ? '  +' + reward + ' orbes' : '');
     $('endNext').hidden = !(win && L.i + 1 < ADV.length);
     $('advEnd').classList.remove('hide');
   }, delay);
@@ -838,7 +843,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 27;
+const VERSION = 28;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -860,7 +865,7 @@ function start(lv) {
   mode = typeof lv === 'number' ? 'adv' : 'endless';
   reset(); state = 'play';
   if (mode === 'adv') {
-    advLv = ADV[lv]; advI = lv; advPassed = advOrbs = advPerf = advSpawned = 0; advBossDone = false;
+    advLv = ADV[lv]; advI = lv; advPassed = advOrbs = advPerf = advSpawned = 0; advBossDone = false; advGoalDone = false;
     nextBossAt = Infinity; if (advLv.goal === 'boss') bossCount = advLv.boss - 1;
     if (theme !== advLv.theme) { theme = advLv.theme; buildCity(); }
     toast('Niveau ' + (lv + 1) + ' : ' + advLv.desc);
@@ -910,7 +915,7 @@ function revive() {
   floater('Seconde chance !', drone.x + 40, drone.y - 50, '#ffd166');
 }
 function finishGame(delay) {
-  if (mode === 'adv') { stat('games', 1); dailyHit('games', 1); return advEnd(false, delay); }
+  if (mode === 'adv') { stat('games', 1); dailyHit('games', 1); if (advLv.goal !== 'boss' && advProg() >= advLv.n) advGoalDone = true; return advEnd(advGoalDone, delay, null, true); }
   state = 'over'; $('revive').classList.add('hide');
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
@@ -1659,7 +1664,7 @@ function hud() {
   cx.font = '700 60px "Chakra Petch", system-ui, sans-serif';
   const sy = sTop + 100;
   // adventure: the goal's progress takes the score's place, with what is left below
-  const big = mode === 'adv' ? Math.min(advProg(), advLv.n) + '/' + advLv.n : score;
+  const big = mode === 'adv' ? Math.min(advProg(), advLv.n) + '/' + advLv.n + (advGoalDone ? ' ✓' : '') : score;
   if (mode === 'adv') cx.font = '700 50px "Chakra Petch", system-ui, sans-serif';
   cx.fillStyle = '#0006'; cx.fillText(big, W / 2, sy + 4);
   cx.fillStyle = '#fff6ee'; cx.fillText(big, W / 2, sy);
@@ -1667,7 +1672,7 @@ function hud() {
     const g = advLv.goal, left = advLv.limit - advPassed;
     const lab = g === 'pass' ? 'pylônes' : g === 'orbs' ? 'orbes' : g === 'perfect' ? 'Parfait' : g === 'combo' ? 'Parfait d\'affilée · série ' + combo : 'boss';
     cx.font = '700 14px "Chakra Petch", system-ui, sans-serif'; cx.fillStyle = '#ffd166';
-    cx.fillText(lab + (g !== 'pass' && g !== 'boss' ? '  ·  ' + left + ' pylônes restants' : ''), W / 2, sy + 22);
+    cx.fillText((advGoalDone ? 'objectif atteint' : lab) + (g !== 'pass' && g !== 'boss' ? '  ·  ' + left + ' pylônes restants' : ''), W / 2, sy + 22);
   }
   // orbs, top left
   cx.font = '700 18px "Chakra Petch", system-ui, sans-serif';
