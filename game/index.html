@@ -733,7 +733,7 @@ function advCheck() {
 }
 const starStr = n => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
 function advEnd(win, delay, why) {
-  state = 'over'; $('pause').style.display = 'none'; $('revive').classList.add('hide');
+  state = win ? 'won' : 'over'; $('pause').style.display = 'none'; $('revive').classList.add('hide');
   bankOrbs();
   const L = advLv, st = win ? 1 + (advOrbs >= L.s2) + (advOrbs >= L.s3) : 0, prev = advStars[L.i] || 0;
   let reward = 0;
@@ -838,7 +838,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 26;
+const VERSION = 27;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -880,6 +880,7 @@ function bankOrbs() {                     // move this game's orbs into the wall
   store.set('orbsTotal', store.get('orbsTotal', 0) + add);
 }
 function gameOver() {
+  if (state !== 'play') return;          // e.g. the level was just won in this frame
   state = 'over'; shake = reduced ? 0 : 18; flash = 1;
   sfx.crash(); buzz([40, 30, 80], 'crash');
   burst(drone.x, drone.y, '#ff6f59', 40, 420, 1); burst(drone.x, drone.y, '#5cf2c8', 20, 300, .8);
@@ -1408,6 +1409,12 @@ function update(dt) {
     $('reviveTime').textContent = Math.max(0, Math.ceil(reviveT));
     $('reviveRing').style.setProperty('--p', Math.max(0, reviveT / 5));
     if (reviveT <= 0) finishGame(0);
+  }
+  if (state === 'won') {
+    // victory lap: the drone flies off to the top right while the city keeps scrolling
+    worldX += speed * dt; drone.thrust = 1;
+    drone.x += 260 * dt; drone.y -= 140 * dt; drone.rot += (-.3 - drone.rot) * Math.min(1, 6 * dt);
+    if (Math.random() < .5) parts.push({ x: drone.x - 16, y: drone.y + 10, vx: -rnd(80, 160), vy: rnd(20, 60), life: .5, max: .5, r: rnd(2, 3.5), col: '#ffd166' });
   }
   if (state === 'over' || state === 'revive') {
     drone.vy = Math.min(drone.vy + 1850 * dt, 900);
