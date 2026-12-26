@@ -122,6 +122,22 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #menu{gap:10px}
 @media (max-height:780px){#menu>p{display:none}}
 @media (prefers-reduced-motion:reduce){.ui{transition:none}}
+#advOpen{background:#ffd166;box-shadow:0 6px 0 #b8892a,0 0 30px #ffd16666}
+#advP .card{max-height:82vh}
+.map{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column-reverse;gap:4px;padding:8px 0}
+.map .wh{margin:14px 0 6px;padding:8px 12px;border-radius:12px;text-align:center;font-weight:700;font-size:15px;color:#fff;text-shadow:0 1px 3px #000a}
+.node{position:relative;flex:none;width:64px;height:64px;min-height:0;padding:0;border-radius:50%;font-size:22px;display:grid;place-items:center;transform:translateX(-50%);box-shadow:0 5px 0 #2a9e80}
+.node small{position:absolute;bottom:-17px;left:50%;transform:translateX(-50%);font-size:13px;color:#ffd166;letter-spacing:1px;white-space:nowrap}
+.node.boss{background:#ff3b6b;box-shadow:0 5px 0 #a3203f;color:#fff}
+.node.lock{background:#ffffff1a;box-shadow:none;color:#ffe9dc66}
+.node.cur{animation:pulse 1.1s ease-in-out infinite}
+.nodeRow{height:84px;flex:none}
+@keyframes pulse{50%{transform:translateX(-50%) scale(1.1)}}
+#advGo .card,#advEnd .card{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:min(360px,90vw)}
+.stars{font-size:46px;letter-spacing:6px;color:#ffd166;text-shadow:0 0 20px #ffd16688}
+.stars i{font-style:normal;color:#ffffff26;text-shadow:none}
+.goal{font-size:18px;font-weight:700;text-align:center}
+.sub{font-size:14px;color:#ffe9dcbb;text-align:center}
 </style>
 </head>
 <body>
@@ -138,7 +154,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <span><i style="background:#58a6ff"></i>Bouclier</span>
     <span><i style="background:#c77dff"></i>Ralenti</span>
   </div>
-  <button id="play">Décoller</button>
+  <div class="btns"><button id="play">Mode infini</button><button id="advOpen">Aventure · <span id="advCount">0</span>★</button></div>
   <div class="btns"><button class="ghost shopBtn" id="shopOpen">Boutique · <span id="coinMenu">0</span> orbes</button><button class="ghost lbBtn" id="lbOpen" hidden>Classement</button></div>
   <div class="btns"><button class="ghost" id="dailyOpen">Défis du jour <span id="dailyCount"></span></button><button class="ghost" id="achOpen">Succès <span id="achCount"></span></button></div>
   <div class="trophy" id="menuBest" hidden><span>Meilleur score</span><b id="menuBestVal">0</b></div>
@@ -218,6 +234,36 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     <div class="list" id="achList"></div>
   </div>
   <button class="closeP">Fermer</button>
+</div>
+
+<div class="ui hide panel" id="advP">
+  <div class="card">
+    <h2>Aventure</h2>
+    <div class="lbMsg" id="advSum"></div>
+    <div class="map" id="advMap"></div>
+  </div>
+  <button class="closeP">Fermer</button>
+</div>
+
+<div class="ui hide" id="advGo">
+  <div class="card">
+    <h2 id="goTitle">Niveau 1</h2>
+    <div class="sub" id="goWorld"></div>
+    <div class="stars" id="goStars"></div>
+    <div class="goal" id="goGoal"></div>
+    <div class="sub" id="goStarsInfo"></div>
+  </div>
+  <div class="btns"><button id="goPlay">Jouer</button><button class="ghost" id="goBack">Retour</button></div>
+</div>
+
+<div class="ui hide" id="advEnd">
+  <div class="card">
+    <h2 id="endTitle">Niveau réussi !</h2>
+    <div class="stars" id="endStars"></div>
+    <div class="goal" id="endGoal"></div>
+    <div class="sub" id="endInfo"></div>
+  </div>
+  <div class="btns"><button id="endNext">Niveau suivant</button><button class="ghost" id="endAgain">Rejouer</button><button class="ghost" id="endMap">Carte</button></div>
 </div>
 
 <div id="toast" role="status"></div>
@@ -319,13 +365,16 @@ function earn(n) { coins += n; store.set('coins', coins); }
 // ---------- stats & achievements ----------
 let stats = Object.assign({ games: 0, orbs: 0, perfects: 0, powerups: 0, revives: 0, best: 0, bestCombo: 0, maxLevel: 1, bosses: 0 }, store.get('stats', {}));
 stats.best = Math.max(stats.best, best);
+// adventure progress: stars won per level (0 = not finished yet)
+let advStars = store.get('adv', []);
+const advTotal = () => advStars.reduce((a, b) => a + (b || 0), 0);
 const ACH = [
   { id: 'first', name: 'Premier envol',   desc: 'Termine une partie',          test: s => s.games >= 1,      r: 5 },
   { id: 's10',   name: 'Pilote',          desc: 'Fais 10 points',              test: s => s.best >= 10,      r: 10 },
   { id: 's25',   name: 'Pilote confirmé', desc: 'Fais 25 points',              test: s => s.best >= 25,      r: 15 },
   { id: 's60',   name: 'As du pilotage',  desc: 'Fais 60 points',              test: s => s.best >= 60,      r: 30 },
   { id: 's100',  name: 'Légende du ciel', desc: 'Fais 100 points',             test: s => s.best >= 100,     r: 60 },
-  { id: 'lvl5',  name: 'Haute altitude',  desc: 'Atteins le niveau 5',         test: s => s.maxLevel >= 5,   r: 25 },
+  { id: 'lvl5',  name: 'Haute altitude',  desc: 'Atteins le palier 5 en mode infini',         test: s => s.maxLevel >= 5,   r: 25 },
   { id: 'c5',    name: 'Précision',       desc: '5 Parfait d\'affilée',        test: s => s.bestCombo >= 5,  r: 15 },
   { id: 'c10',   name: 'Chirurgien',      desc: '10 Parfait d\'affilée',       test: s => s.bestCombo >= 10, r: 40 },
   { id: 'o100',  name: 'Collectionneur',  desc: 'Ramasse 100 orbes au total',  test: s => s.orbs >= 100,     r: 15 },
@@ -335,6 +384,8 @@ const ACH = [
   { id: 'rev',   name: 'Phénix',          desc: 'Utilise une seconde chance',  test: s => s.revives >= 1,    r: 5 },
   { id: 'boss1', name: 'Chasseur de boss', desc: 'Bats un boss',              test: s => s.bosses >= 1,     r: 20 },
   { id: 'boss5', name: 'Fléau des boss',   desc: 'Bats 5 boss',                test: s => s.bosses >= 5,     r: 60 },
+  { id: 'adv6',  name: 'Explorateur',     desc: 'Termine 6 niveaux d\'aventure', test: () => advStars.filter(Boolean).length >= 6, r: 20 },
+  { id: 'star50', name: 'Chasseur d\'étoiles', desc: 'Gagne 50 étoiles en aventure', test: () => advTotal() >= 50, r: 50 },
   { id: 'skin4', name: 'Garde-robe',      desc: 'Possède 4 drones',            test: () => owned.length >= 4, r: 20 }
 ];
 let achDone = store.get('ach', []);
@@ -352,7 +403,7 @@ const DAILY_POOL = [
   { k: 'combo',    max: 1, n: [3, 5, 7],    t: n => 'Enchaîne ' + n + ' Parfait d\'affilée' },
   { k: 'power',    max: 0, n: [3, 6, 10],   t: n => 'Attrape ' + n + ' bonus' },
   { k: 'games',    max: 0, n: [3, 5, 8],    t: n => 'Joue ' + n + ' parties' },
-  { k: 'level',    max: 1, n: [2, 3, 4],    t: n => 'Atteins le niveau ' + n },
+  { k: 'level',    max: 1, n: [2, 3, 4],    t: n => 'Atteins le palier ' + n + ' en mode infini' },
   { k: 'perfects', max: 0, n: [8, 15, 25],  t: n => 'Fais ' + n + ' Parfait au total' }
 ];
 const DAILY_REWARD = [15, 25, 40];
@@ -610,7 +661,7 @@ const EVENTS = {
 const evOn = () => ev && ev.warn <= 0 ? ev.k : null;
 const gravK = () => { const e = evOn(); return e === 'moon' ? .55 : e === 'flip' ? -1 : 1; };
 function startEvent() {
-  const keys = ['rain', 'moon', 'storm'].concat(score >= 30 ? ['flip'] : []);
+  const keys = ['rain', 'moon', 'storm'].concat(feat('flip') ? ['flip'] : []);
   const k = keys[Math.floor(Math.random() * keys.length)];
   ev = { k, warn: 2.2, t: EVENTS[k].dur, dur: EVENTS[k].dur };
   toast(EVENTS[k].name, true); sfx.power(); buzz(20, 'perfect');
@@ -645,7 +696,83 @@ reset();
 // first points are gentle and the late game keeps tightening).
 // Full difficulty is reached at 120 points.
 const lerp = (a, b, k) => a + (b - a) * k;
-function diff() { const k = Math.min(1, score / 120); return k * k * (3 - 2 * k); }
+function diff() {
+  if (mode === 'adv') return lerp(advLv.k0, advLv.k1, Math.min(1, advPassed / advLv.limit));
+  const k = Math.min(1, score / 120); return k * k * (3 - 2 * k);
+}
+// ---------- adventure: levels with a goal, grouped in worlds (one scenery each) ----------
+let mode = 'endless', advLv = null, advI = 0, advPassed = 0, advOrbs = 0, advPerf = 0, advSpawned = 0, advBossDone = false;
+// in endless mode each obstacle appears from a score; in adventure, from a level
+const FEAT_AT = { mines: 12, turbo: 10, events: 10, moving: 25, hunter: 18, laser: 35, seeker: 40, flip: 30, close: 50 };
+const FEAT_LV = { mines: 2, events: 3, turbo: 4, moving: 7, hunter: 9, laser: 13, flip: 15, seeker: 19, close: 25 };
+const feat = n => mode === 'adv' ? advLv.f.includes(n) : score >= FEAT_AT[n];
+const WORLDS = ['dusk', 'day', 'mars', 'ice', 'ocean', 'neon', 'toxic', 'void'];
+const ADV = Array.from({ length: 48 }, (_, i) => {
+  const w = Math.floor(i / 6), j = i % 6;
+  const L = { i, w, theme: THEMES.find(k => k.id === WORLDS[w]) || THEMES[0], k0: Math.min(.8, i * .022), f: Object.keys(FEAT_LV).filter(n => i >= FEAT_LV[n]) };
+  L.k1 = Math.min(1, L.k0 + .12);
+  const g = j === 5 ? 'boss' : j === 1 ? 'orbs' : j === 2 ? 'perfect' : j === 4 ? (i >= 10 ? 'combo' : 'orbs') : 'pass';
+  L.goal = g;
+  if (g === 'pass')    { L.n = 12 + i; L.limit = L.n; L.desc = 'Passe ' + L.n + ' pylônes'; }
+  if (g === 'orbs')    { L.n = 6 + (i >> 1); L.limit = 14 + Math.floor(i * .6); L.desc = 'Ramasse ' + L.n + ' orbes en ' + L.limit + ' pylônes'; }
+  if (g === 'perfect') { L.n = 3 + (i >> 3); L.limit = 14 + (i >> 1); L.desc = 'Fais ' + L.n + ' Parfait en ' + L.limit + ' pylônes'; }
+  if (g === 'combo')   { L.n = 3 + Math.floor(i / 12); L.limit = 16 + (i >> 1); L.desc = 'Enchaîne ' + L.n + ' Parfait d\'affilée en ' + L.limit + ' pylônes'; }
+  if (g === 'boss')    { L.n = 1; L.boss = w + 1; L.limit = 8 + w; L.desc = 'Bats le boss ' + L.boss; }
+  // stars: orbs picked up during the level
+  L.s2 = g === 'orbs' ? L.n + 3 : Math.ceil(L.limit * .3);
+  L.s3 = g === 'orbs' ? L.n + 7 : Math.ceil(L.limit * .5);
+  return L;
+});
+const advUnlocked = i => i === 0 || (advStars[i - 1] || 0) > 0;
+const advProg = () => { const g = advLv.goal; return g === 'pass' ? advPassed : g === 'orbs' ? advOrbs : g === 'perfect' ? advPerf : g === 'combo' ? bestCombo : advBossDone ? 1 : 0; };
+function advCheck() {
+  if (mode !== 'adv' || state !== 'play') return;
+  if (advProg() >= advLv.n) return advEnd(true, 900);
+  if (advLv.goal === 'boss') { if (advPassed >= advLv.limit && !boss && !bossPending) { bossPending = true; toast('Le boss arrive !'); } return; }
+  if (advPassed >= advLv.limit) advEnd(false, 500, 'Plus de pylônes…');
+}
+const starStr = n => '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
+function advEnd(win, delay, why) {
+  state = 'over'; $('pause').style.display = 'none'; $('revive').classList.add('hide');
+  bankOrbs();
+  const L = advLv, st = win ? 1 + (advOrbs >= L.s2) + (advOrbs >= L.s3) : 0, prev = advStars[L.i] || 0;
+  let reward = 0;
+  if (st > prev) { reward = (st - prev) * 5 + (prev === 0 ? 5 : 0); advStars[L.i] = st; store.set('adv', advStars); earn(reward); }
+  if (win) { sfx.perfect(8); buzz([20, 30, 40], 'perfect'); burst(drone.x, drone.y, '#ffd166', 40, 360, 1); }
+  checkAch(); menuCounts();
+  setTimeout(() => {
+    $('endTitle').textContent = win ? 'Niveau ' + (L.i + 1) + ' réussi !' : 'Raté…';
+    $('endStars').innerHTML = starStr(st);
+    $('endGoal').textContent = L.desc + '  ·  ' + Math.min(advProg(), L.n) + '/' + L.n;
+    $('endInfo').textContent = (win ? (st < 3 ? 'Ramasse plus d\'orbes pour plus d\'étoiles (★★ ' + L.s2 + ', ★★★ ' + L.s3 + ').' : 'Parfait, 3 étoiles !') : (why || 'Ton drone s\'est écrasé.')) + (reward ? '  +' + reward + ' orbes' : '');
+    $('endNext').hidden = !(win && L.i + 1 < ADV.length);
+    $('advEnd').classList.remove('hide');
+  }, delay);
+}
+function advInfo(i) {
+  const L = ADV[i]; advI = i;
+  $('goTitle').textContent = 'Niveau ' + (i + 1); $('goWorld').textContent = 'Monde ' + (L.w + 1) + ' · ' + L.theme.name;
+  $('goStars').innerHTML = starStr(advStars[i] || 0); $('goGoal').textContent = L.desc;
+  $('goStarsInfo').textContent = 'Étoiles avec les orbes ramassés : ★★ ' + L.s2 + ' · ★★★ ' + L.s3;
+  $('advGo').classList.remove('hide');
+}
+function openMap() {
+  const m = $('advMap'); m.textContent = '';
+  let cur = null;
+  ADV.forEach((L, i) => {
+    if (i % 6 === 0) { const h = el('div', 'wh', 'Monde ' + (L.w + 1) + ' · ' + L.theme.name); h.style.background = 'linear-gradient(90deg,' + L.theme.sky[1] + ',' + L.theme.sky[2] + ')'; m.append(h); }
+    const row = el('div', 'nodeRow'), ok = advUnlocked(i), st = advStars[i] || 0;
+    const b = el('button', 'node' + (L.goal === 'boss' ? ' boss' : '') + (ok ? '' : ' lock'), ok ? String(i + 1) : '🔒');
+    if (ok && !st) { b.classList.add('cur'); cur = cur || row; }
+    if (st) { const sm = el('small'); sm.textContent = '★'.repeat(st) + '☆'.repeat(3 - st); b.append(sm); }
+    b.style.marginLeft = (50 + 30 * Math.sin(i * 1.15)) + '%';
+    if (ok) b.addEventListener('click', () => advInfo(i));
+    row.append(b); m.append(row);
+  });
+  $('advSum').textContent = advTotal() + ' / ' + ADV.length * 3 + ' étoiles · tape un niveau';
+  $('advP').classList.remove('hide');
+  requestAnimationFrame(() => (cur || m.lastChild).scrollIntoView({ block: 'center' }));
+}
 function gapSize() { return lerp(320, 150, diff()); }           // opening between pylons
 function flySpeed() { return lerp(200, 395, diff()); }          // scroll speed
 function spacing() { return lerp(380, 225, diff()); }           // distance between pylons
@@ -661,14 +788,14 @@ function spawnPylon(x) {
   if (lastCy) cy = Math.max(margin + g / 2, Math.min(H - GROUND - margin - g / 2, Math.max(lastCy - maxJump, Math.min(lastCy + maxJump, cy))));
   lastCy = cy;
   // moving pylons only from 25 points, then more often, wider and faster
-  const moving = score >= 25 && Math.random() < lerp(.2, .65, Math.min(1, (score - 25) / 80));
+  const moving = feat('moving') && Math.random() < (mode === 'adv' ? lerp(.25, .6, k) : lerp(.2, .65, Math.min(1, (score - 25) / 80)));
   const p = { x, w: 104, cy, base: cy, g, passed: false, moving, ph: Math.random() * 6.28,
     amp: moving ? lerp(25, 75, k) * rnd(.8, 1.1) : 0, sp: lerp(1.2, 2.5, k), hit: false };
   // special pylons: laser gate from 35 points, closing gate from 50
   const sp = Math.random();
   p.lt = Math.random() * 3; p.g0 = g;
-  if (score >= 50 && sp < .18) p.close = true;
-  else if (score >= 35 && sp < .38) {
+  if (feat('close') && sp < .18) p.close = true;
+  else if (feat('laser') && sp < .38) {
     // laser gate: a laser field closes the top or bottom part of the opening.
     // It is always on and visible from afar, so you dodge it by flying through the free part.
     p.laser = true; p.moving = false; p.amp = 0; p.ls = Math.random() < .5 ? -1 : 1;
@@ -677,19 +804,19 @@ function spawnPylon(x) {
   }
   pylons.push(p);
   // floating mine between this pylon and the next, from 15 points
-  if (score >= 12 && Math.random() < lerp(.25, .55, k))
+  if (feat('mines') && Math.random() < lerp(.25, .55, k))
     mines.push({ x: x + p.w / 2 + spacing() / 2, base: rnd(150, H - GROUND - 150), ph: Math.random() * 6.28, r: 14 });
   // enemies: hunters (fast red drones) from 18 points, seekers (purple eyes that follow you) from 40
-  if (score >= 18 && Math.random() < lerp(.15, .4, k))
+  if (feat('hunter') && Math.random() < lerp(.15, .4, k))
     enemies.push({ kind: 'hunter', x: x + p.w + spacing() * .6, base: rnd(160, H - GROUND - 160), ph: Math.random() * 6.28, r: 14, vx: lerp(70, 150, k) });
-  else if (score >= 40 && Math.random() < lerp(.12, .3, k))
+  else if (feat('seeker') && Math.random() < lerp(.12, .3, k))
     enemies.push({ kind: 'seeker', x: x + p.w + spacing() * .5, y: rnd(160, H - GROUND - 160), ph: Math.random() * 6.28, r: 15 });
   // collectible in the gap
-  const r = Math.random(), pool = [['shield', .06], ['slow', .05], ['magnet', .06], ['mini', .04], ['double', .04], ['turbo', score >= 10 ? .03 : 0]];
+  const r = Math.random(), pool = [['shield', .06], ['slow', .05], ['magnet', .06], ['mini', .04], ['double', .04], ['turbo', feat('turbo') ? .03 : 0]];
   let acc = 0, type = null;
   for (const [ty, pr] of pool) { acc += pr; if (r < acc) { type = ty; break; } }
   if (type && !(type === 'shield' && shieldOn) && turboLeft <= 0) items.push({ x: x + p.w / 2, y: cy, type, p });
-  else if (Math.random() < .6) items.push({ x: x + p.w + 120, y: rnd(150, H - GROUND - 150), type: 'orb' });
+  else if (Math.random() < (mode === 'adv' && advLv.goal === 'orbs' ? 1 : .6)) items.push({ x: x + p.w + 120, y: rnd(150, H - GROUND - 150), type: 'orb' });
 }
 
 function burst(x, y, col, n, sp = 260, life = .6) {
@@ -711,7 +838,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 25;
+const VERSION = 26;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -727,10 +854,17 @@ function applyUpdate() { if (pendingUpdate) { location.replace(location.pathname
 checkUpdate(); setInterval(checkUpdate, 5 * 60 * 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
-function start() {
+function start(lv) {
   if (applyUpdate()) return;
-  $('board').classList.add('hide');
+  $('board').classList.add('hide'); $('advEnd').classList.add('hide'); $('advGo').classList.add('hide'); $('advP').classList.add('hide');
+  mode = typeof lv === 'number' ? 'adv' : 'endless';
   reset(); state = 'play';
+  if (mode === 'adv') {
+    advLv = ADV[lv]; advI = lv; advPassed = advOrbs = advPerf = advSpawned = 0; advBossDone = false;
+    nextBossAt = Infinity; if (advLv.goal === 'boss') bossCount = advLv.boss - 1;
+    if (theme !== advLv.theme) { theme = advLv.theme; buildCity(); }
+    toast('Niveau ' + (lv + 1) + ' : ' + advLv.desc);
+  }
   drone.x = W * .3;
   $('menu').classList.add('hide'); $('over').classList.add('hide'); $('paused').classList.add('hide');
   $('pause').style.display = 'block';
@@ -775,6 +909,7 @@ function revive() {
   floater('Seconde chance !', drone.x + 40, drone.y - 50, '#ffd166');
 }
 function finishGame(delay) {
+  if (mode === 'adv') { stat('games', 1); dailyHit('games', 1); return advEnd(false, delay); }
   state = 'over'; $('revive').classList.add('hide');
   const isNew = score > best;
   if (isNew) { best = score; store.set('best', best); }
@@ -795,7 +930,7 @@ function togglePause(force) {
   else if (state === 'paused' && force !== true) { state = 'play'; $('paused').classList.add('hide'); last = performance.now(); }
 }
 
-document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList, .skins, .list')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { if (!e.target.closest?.('#lbList, .skins, .list, .map')) e.preventDefault(); }, { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 const tap = $('tap');
 tap.addEventListener('pointerdown', () => { audio(); if (state === 'play') flap(); });
@@ -818,11 +953,22 @@ $('again').addEventListener('click', () => { audio(); start(); });
 // "Quitter": back to the title screen (a web app can't close itself on iPhone)
 function quit() {
   if (applyUpdate()) return;
+  const wasAdv = mode === 'adv'; mode = 'endless';
+  $('advEnd').classList.add('hide');
   reset(); state = 'menu'; flash = 0; shake = 0;
+  if (wasAdv) setTimeout(openMap, 0);
   $('over').classList.add('hide'); $('paused').classList.add('hide'); $('pause').style.display = 'none';
   showBest(); coinLabels(); menuCounts(); $('menu').classList.remove('hide');
 }
 $('quit').addEventListener('click', quit);
+$('advOpen').addEventListener('click', () => { audio(); openMap(); });
+$('goPlay').addEventListener('click', () => { audio(); start(advI); });
+$('goBack').addEventListener('click', () => $('advGo').classList.add('hide'));
+$('endNext').addEventListener('click', () => { audio(); advInfo(advI + 1); $('advEnd').classList.add('hide'); quitTo(); });
+$('endAgain').addEventListener('click', () => { audio(); start(advI); });
+$('endMap').addEventListener('click', quit);
+// leave the finished level for the map, keeping a panel (level card) open on top
+function quitTo() { mode = 'endless'; reset(); state = 'menu'; $('pause').style.display = 'none'; showBest(); coinLabels(); menuCounts(); $('menu').classList.remove('hide'); }
 $('reviveYes').addEventListener('click', revive);
 $('reviveNo').addEventListener('click', () => { if (state === 'revive') finishGame(0); });
 $('quit2').addEventListener('click', quit);
@@ -1018,6 +1164,7 @@ function menuCounts() {
   if (daily.day !== todayKey()) daily = loadDaily();
   $('dailyCount').textContent = daily.list.filter(c => c.done).length + '/3';
   $('achCount').textContent = achDone.length + '/' + ACH.length;
+  $('advCount').textContent = advTotal();
 }
 $('dailyOpen').addEventListener('click', () => { renderDaily(); $('dailyP').classList.remove('hide'); });
 $('achOpen').addEventListener('click', () => { renderAch(); $('achP').classList.remove('hide'); });
@@ -1065,6 +1212,7 @@ function bossDefeated() {
   toast('Boss vaincu !  +5 points  +' + n + ' orbes');
   boss = null; bullets = []; shots = []; nextBossAt = score + 25; nextGap = 260;
   items = items.filter(i => i.type !== 'charge');
+  if (mode === 'adv') { advBossDone = true; advCheck(); }
 }
 function fireShot() { if (boss) shots.push({ x: drone.x + 20, y: drone.y }); }
 function updateBoss(d, dt) {
@@ -1149,7 +1297,7 @@ function update(dt) {
       if (evOn() === 'storm') drone.vy += Math.sin(t * 1.6) * 950 * d;
       drone.y += drone.vy * d;
     }
-    if (!ev && !boss && !bossPending && score >= 10 && (evNext -= dt) <= 0) startEvent();
+    if (!ev && !boss && !bossPending && feat('events') && (evNext -= dt) <= 0) startEvent();
     if (ev) {
       if (ev.warn > 0) ev.warn -= dt;
       else {
@@ -1176,7 +1324,7 @@ function update(dt) {
     if (invuln > 0) invuln -= dt;
 
     nextGap -= speed * d;
-    if (nextGap <= 0 && !boss && !bossPending) { spawnPylon(W + 20); nextGap = spacing(); }
+    if (nextGap <= 0 && !boss && !bossPending && !(mode === 'adv' && advSpawned >= advLv.limit)) { spawnPylon(W + 20); advSpawned++; nextGap = spacing(); }
     if (bossPending && !boss && pylons.every(q => q.x + q.w < drone.x - 40)) startBoss();
     if (boss) { updateBoss(d, dt); if (state !== 'play') return; }
 
@@ -1192,23 +1340,24 @@ function update(dt) {
       }
       if (p.laser) { const [ly, lh] = laserZone(p); if (!p.hit && circleRect(drone.x, drone.y, drone.r - 3, p.x, ly, p.w, lh)) { if (shieldOn) p.hit = true; if (hurt()) return; } }
       if (!p.passed && p.x + p.w < drone.x) {
-        p.passed = true; score++;
+        p.passed = true; score++; advPassed++;
         if (turboLeft > 0 && --turboLeft === 0) { invuln = .8; floater('Fin du turbo', drone.x + 30, drone.y - 40, '#ff9f1c'); }
         const off = Math.abs(drone.y - p.cy);
         if (off < p.g * .16) {
           combo++; bestCombo = Math.max(bestCombo, combo);
-          stat('perfects', 1); stat('bestCombo', combo, true); dailyHit('perfects', 1); dailyHit('combo', combo);
+          advPerf++; stat('perfects', 1); stat('bestCombo', combo, true); dailyHit('perfects', 1); dailyHit('combo', combo);
           const bonus = combo >= 3 ? 1 : 0; score += bonus;
           sfx.perfect(Math.min(combo, 8)); buzz(10, 'perfect');
           floater(combo > 1 ? 'Parfait x' + combo + (bonus ? '  +1' : '') : 'Parfait', drone.x + 20, drone.y - 36, '#5cf2c8');
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
         dailyHit('score', score);
-        if (score >= (zoneIdx + 1) * 20 && !zoneNext && zoneFade <= 0) startZone();
-        if (!boss && !bossPending && score >= nextBossAt) { bossPending = true; toast('Un boss approche…'); }
-        if (levelOf(score) > level) {
+        if (mode === 'adv') { advCheck(); if (state !== 'play') return; }
+        else if (score >= (zoneIdx + 1) * 20 && !zoneNext && zoneFade <= 0) startZone();
+        if (mode === 'endless' && !boss && !bossPending && score >= nextBossAt) { bossPending = true; toast('Un boss approche…'); }
+        if (mode === 'endless' && levelOf(score) > level) {
           level = levelOf(score); stat('maxLevel', level, true); dailyHit('level', level); sfx.power(); buzz(20, 'perfect');
-          toast('Niveau ' + level);
+          toast('Palier ' + level);
         }
       }
     }
@@ -1242,7 +1391,7 @@ function update(dt) {
       if (!it.got && (it.x - drone.x) ** 2 + (it.y - drone.y) ** 2 < (drone.r + 16) ** 2) {
         it.got = true;
         if (it.type === 'orb') {
-          const n = doubleT > 0 ? 2 : 1; orbs += n; stat('orbs', n); dailyHit('orbs', n);
+          const n = doubleT > 0 ? 2 : 1; orbs += n; advOrbs += n; stat('orbs', n); dailyHit('orbs', n); advCheck();
           sfx.orb(); burst(it.x, it.y, '#ffd166', 12, 180, .45); floater('+' + n, it.x, it.y - 24, '#ffd166');
         } else {
           const P = POWER[it.type]; P.go(); if (it.type !== 'charge') { stat('powerups', 1); dailyHit('power', 1); }
@@ -1502,8 +1651,17 @@ function hud() {
   cx.textAlign = 'center';
   cx.font = '700 60px "Chakra Petch", system-ui, sans-serif';
   const sy = sTop + 100;
-  cx.fillStyle = '#0006'; cx.fillText(score, W / 2, sy + 4);
-  cx.fillStyle = '#fff6ee'; cx.fillText(score, W / 2, sy);
+  // adventure: the goal's progress takes the score's place, with what is left below
+  const big = mode === 'adv' ? Math.min(advProg(), advLv.n) + '/' + advLv.n : score;
+  if (mode === 'adv') cx.font = '700 50px "Chakra Petch", system-ui, sans-serif';
+  cx.fillStyle = '#0006'; cx.fillText(big, W / 2, sy + 4);
+  cx.fillStyle = '#fff6ee'; cx.fillText(big, W / 2, sy);
+  if (mode === 'adv') {
+    const g = advLv.goal, left = advLv.limit - advPassed;
+    const lab = g === 'pass' ? 'pylônes' : g === 'orbs' ? 'orbes' : g === 'perfect' ? 'Parfait' : g === 'combo' ? 'Parfait d\'affilée · série ' + combo : 'boss';
+    cx.font = '700 14px "Chakra Petch", system-ui, sans-serif'; cx.fillStyle = '#ffd166';
+    cx.fillText(lab + (g !== 'pass' && g !== 'boss' ? '  ·  ' + left + ' pylônes restants' : ''), W / 2, sy + 22);
+  }
   // orbs, top left
   cx.font = '700 18px "Chakra Petch", system-ui, sans-serif';
   cx.textAlign = 'left'; cx.fillStyle = '#ffd166';
