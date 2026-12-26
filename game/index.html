@@ -285,10 +285,15 @@ const THEMES = [
   { id: 'dusk',  name: 'Crépuscule',      price: 0,   sky: ['#1b1035', '#4a1f5c', '#c24d63', '#ff9a62'], stars: 1, planet: ['#ffd1a8', '#e0607a'], ring: '#ffe3c9', far: ['#3a2160', '#ff9e7a'], near: ['#24123f', '#ffd9a0'], beacon: '#ff6f59', haze: '#ff9a62', ground: ['#140b28', '#5cf2c8', '#2d1a52', '#ff6f59'] },
   { id: 'day',   name: 'Ville de jour',   price: 60,  sky: ['#3d8fd6', '#79c3f0', '#c9ecff', '#fff1d6'], stars: 0, planet: ['#fffbe8', '#ffd76a'], ring: '', far: ['#8fb0d6', '#e6f4ff'], near: ['#5d7fae', '#fff4c8'], beacon: '#ff6f59', haze: '#ffffff', ground: ['#26324d', '#ffd166', '#3a4a6e', '#ffffff'] },
   { id: 'mars',  name: 'Désert de Mars',  price: 90,  sky: ['#1e0906', '#5e2010', '#b84a26', '#f0a060'], stars: 1, planet: ['#efe6dc', '#8a7a70'], ring: '', far: ['#7a2e18', '#ffb070'], near: ['#47180c', '#ffd0a0'], beacon: '#5cf2c8', haze: '#f0a060', ground: ['#330f07', '#ff8a3d', '#58200f', '#ffd166'] },
-  { id: 'ocean', name: 'Océan futuriste', price: 120, sky: ['#03142b', '#06325a', '#0b6b8a', '#3fd0c9'], stars: 1, planet: ['#d6fff6', '#3fb8c9'], ring: '#c8fff4', far: ['#0a3d5c', '#7fffe0'], near: ['#06263f', '#bff6ff'], beacon: '#ff4fd8', haze: '#3fd0c9', ground: ['#021a2e', '#3fd0c9', '#0a4a6a', '#bff6ff'], water: 1 }
+  { id: 'ocean', name: 'Océan futuriste', price: 120, sky: ['#03142b', '#06325a', '#0b6b8a', '#3fd0c9'], stars: 1, planet: ['#d6fff6', '#3fb8c9'], ring: '#c8fff4', far: ['#0a3d5c', '#7fffe0'], near: ['#06263f', '#bff6ff'], beacon: '#ff4fd8', haze: '#3fd0c9', ground: ['#021a2e', '#3fd0c9', '#0a4a6a', '#bff6ff'], water: 1 },
+  { id: 'ice',   name: 'Cité glaciaire',  price: 80,  sky: ['#1c3a5e', '#4f86b8', '#a9d6ef', '#eaf8ff'], stars: 0, planet: ['#ffffff', '#bfe6ff'], ring: '', far: ['#7fa6c9', '#ffffff'], near: ['#4c739c', '#e8fbff'], beacon: '#5cf2c8', haze: '#ffffff', ground: ['#1e3550', '#bff6ff', '#35587d', '#ffffff'], snow: 1 },
+  { id: 'neon',  name: 'Néon City',       price: 100, sky: ['#0a0220', '#2a0a4a', '#7a1a8a', '#ff3fa4'], stars: 1, planet: ['#ffe0ff', '#ff3fa4'], ring: '#5cf2ff', far: ['#1a0a3a', '#5cf2ff'], near: ['#0e0524', '#ff3fa4'], beacon: '#5cf2ff', haze: '#ff3fa4', ground: ['#0a0218', '#ff3fa4', '#2a0a4a', '#5cf2ff'] },
+  { id: 'toxic', name: 'Zone toxique',    price: 110, sky: ['#06140a', '#0f3a1c', '#3f7a1a', '#c8f05a'], stars: 1, planet: ['#f0ffd0', '#7ac22a'], ring: '#d8ff8a', far: ['#173d1a', '#c8f05a'], near: ['#0b2410', '#f0ff9a'], beacon: '#ff4fd8', haze: '#c8f05a', ground: ['#061408', '#c8f05a', '#173d1a', '#ff4fd8'] },
+  { id: 'void',  name: 'Espace profond',  price: 150, sky: ['#000008', '#05051a', '#120a30', '#2a1550'], stars: 1, planet: ['#d8d0ff', '#5a3aa8'], ring: '#b8a8ff', far: ['#140c2a', '#b8a8ff'], near: ['#0a0618', '#ffffff'], beacon: '#ff6f59', haze: '#5a3aa8', ground: ['#05030f', '#b8a8ff', '#1a1035', '#ff6f59'] }
 ];
 let ownedThemes = store.get('ownedThemes', ['dusk']);
-let theme = THEMES.find(k => k.id === store.get('theme', 'dusk')) || THEMES[0];
+// homeTheme = the one picked in the shop (where every game starts); theme = the zone shown right now
+let homeTheme = THEMES.find(k => k.id === store.get('theme', 'dusk')) || THEMES[0], theme = homeTheme;
 
 // ---------- music tracks (shop) ----------
 const MUSICS = [
@@ -303,7 +308,7 @@ let startShields = store.get('startShields', 0);
 
 // ---------- toast (top of screen) ----------
 let toastQ = [], toastBusy = false;
-function toast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
+function toast(msg, urgent) { if (urgent) toastQ.unshift(msg); else toastQ.push(msg); if (!toastBusy) nextToast(); }
 function nextToast() {
   const m = toastQ.shift(); if (!m) { toastBusy = false; return; }
   toastBusy = true; $('toast').textContent = m; $('toast').classList.add('show');
@@ -592,6 +597,34 @@ let enemies = [], mines = [], bullets = [], shots = [], boss = null, bossPending
 // day/night cycle during a game: nightK goes from -1 (bright day) to 1 (deep night),
 // 0 = the scenery as designed. A new target is picked at random intervals.
 let nightK = 0, nightTarget = 0, nightNext = 20;
+// zones: the scenery changes every 20 points (warp transition); order shuffled each game
+let zoneIdx = 0, zoneOrder = [], zoneFade = 0, zoneNext = null;
+// surprise events: orb rain, moon gravity, storm, upside-down gravity
+let ev = null, evNext = 20;
+const EVENTS = {
+  rain:  { name: 'Pluie d\'orbes !',          col: '#ffd166', dur: 7 },
+  moon:  { name: 'Gravité lunaire',           col: '#b8a8ff', dur: 8 },
+  storm: { name: 'Tempête ! Le vent souffle', col: '#58a6ff', dur: 8 },
+  flip:  { name: 'Gravité inversée ! Tape pour descendre', col: '#ff4fd8', dur: 6 }
+};
+const evOn = () => ev && ev.warn <= 0 ? ev.k : null;
+const gravK = () => { const e = evOn(); return e === 'moon' ? .55 : e === 'flip' ? -1 : 1; };
+function startEvent() {
+  const keys = ['rain', 'moon', 'storm'].concat(score >= 30 ? ['flip'] : []);
+  const k = keys[Math.floor(Math.random() * keys.length)];
+  ev = { k, warn: 2.2, t: EVENTS[k].dur, dur: EVENTS[k].dur };
+  toast(EVENTS[k].name, true); sfx.power(); buzz(20, 'perfect');
+}
+function endEvent() {
+  if (ev && ev.k === 'flip' && ev.warn <= 0) { invuln = Math.max(invuln, .8); drone.vy = 0; }
+  ev = null; evNext = rnd(18, 30);
+}
+function startZone() {
+  zoneIdx++;
+  if (!zoneOrder.length || zoneIdx === 1) zoneOrder = THEMES.filter(k => k !== homeTheme).sort(() => Math.random() - .5);
+  zoneNext = zoneOrder[(zoneIdx - 1) % zoneOrder.length]; zoneFade = .9;
+  toast('Nouvelle zone : ' + zoneNext.name); sfx.power();
+}
 let revived = false, banked = 0, reviveT = 0;
 let drone, pylons, items, parts, floaters, score, orbs, combo, bestCombo, slowT, shieldOn, invuln, nextGap, speed;
 
@@ -599,7 +632,9 @@ function reset() {
   drone = { x: 0, y: H * .42, vy: 0, rot: 0, thrust: 0, r: 17 };
   pylons = []; items = []; parts = []; floaters = [];
   enemies = []; mines = []; bullets = []; shots = []; boss = null; bossPending = false; nextBossAt = 25; bossCount = 0; chargeT = 0;
-  revived = false; banked = 0; reviveT = 0; nightTarget = 0; nightNext = rnd(15, 30); magnetT = 0; miniT = 0; doubleT = 0; turboLeft = 0;
+  revived = false; banked = 0; reviveT = 0; ev = null; evNext = rnd(16, 24); zoneIdx = 0; zoneFade = 0; zoneNext = null;
+  if (theme !== homeTheme) { theme = homeTheme; buildCity(); }
+  nightTarget = 0; nightNext = rnd(15, 30); magnetT = 0; miniT = 0; doubleT = 0; turboLeft = 0;
   score = 0; orbs = 0; combo = 0; bestCombo = 0; slowT = 0; shieldOn = false; invuln = 0;
   speed = 200; nextGap = 0; level = 1; lastCy = 0;
 }
@@ -668,7 +703,7 @@ function floater(text, x, y, col) { floaters.push({ text, x, y, life: 1, col });
 // ---------- input ----------
 function flap() {
   if (state === 'play') {
-    drone.vy = -545; drone.thrust = 1; sfx.flap(); buzz(8, 'flap');
+    const gk = gravK(); drone.vy = gk < 0 ? 545 : gk < 1 ? -420 : -545; drone.thrust = 1; sfx.flap(); buzz(8, 'flap');
     burst(drone.x - 10, drone.y + 14, '#ffb35c', 6, 120, .35);
   }
 }
@@ -676,7 +711,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 24;
+const VERSION = 25;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
@@ -734,7 +769,7 @@ function revive() {
   items = items.filter(i => !i.p || pylons.includes(i.p));
   nextGap = Math.max(nextGap, 160);
   drone.y = H * .42; drone.vy = -300; drone.rot = 0; drone.thrust = 1;
-  invuln = 2.5; flash = .6; combo = 0; state = 'play';
+  invuln = 2.5; flash = .6; combo = 0; state = 'play'; if (ev) endEvent();
   sfx.power(); buzz(20, 'perfect');
   burst(drone.x, drone.y, '#ffd166', 30, 260, .7);
   floater('Seconde chance !', drone.x + 40, drone.y - 50, '#ffd166');
@@ -881,7 +916,7 @@ const HINTS = {
   drones: 'Ramasse des orbes jaunes en jouant pour débloquer des drones.',
   upg: 'Chaque amélioration fait durer le bonus plus longtemps.',
   items: 'Les objets sont utilisés automatiquement au début de la partie.',
-  themes: 'Le décor change le ciel, la ville et le sol.',
+  themes: 'Ton décor de départ. En partie, tu traverses toutes les zones, même celles que tu n\'as pas achetées.',
   music: 'Choisis une musique : elle se lance tout de suite.'
 };
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -916,7 +951,7 @@ function renderShop() {
   if (shopTab === 'drones') cards = SKINS.map(k => pickCard(k, owned, skin, k => { skin = k; store.set('skin', k.id); store.set('owned', owned); checkAch(); }, b => {
     const c = el('canvas'); c.width = 192; c.height = 144; previews.push([c, k]); b.append(c);
   }));
-  if (shopTab === 'themes') cards = THEMES.map(k => pickCard(k, ownedThemes, theme, k => { theme = k; store.set('theme', k.id); store.set('ownedThemes', ownedThemes); buildCity(); }, b => {
+  if (shopTab === 'themes') cards = THEMES.map(k => pickCard(k, ownedThemes, homeTheme, k => { homeTheme = theme = k; store.set('theme', k.id); store.set('ownedThemes', ownedThemes); buildCity(); }, b => {
     const sc = el('div', 'scene');
     sc.style.background = 'linear-gradient(' + k.sky.join(',') + ')'; sc.style.setProperty('--gr', 'linear-gradient(' + k.ground[1] + ' 0 2px,' + k.ground[0] + ' 2px)');
     b.append(sc);
@@ -1013,7 +1048,7 @@ const laserZone = p => { const h = p.g * .45, top = p.cy - p.g / 2; return p.ls 
 // pylons stop, the mothership arrives, fires at the drone; catch the cyan
 // "charge" cells to shoot back. Each boss has more armour and attacks.
 function startBoss() {
-  bossCount++; bossPending = false; turboLeft = 0;
+  bossCount++; bossPending = false; turboLeft = 0; if (ev) endEvent();
   const hp = 3 + Math.floor((bossCount - 1) / 2);      // 3, 3, 4, 4, 5…
   boss = { hp, max: hp, x: W + 140, y: H * .4, t: 0, fireT: 2, laserT: 4, laser: null, hitT: 0, lvl: bossCount };
   chargeT = 1.2;
@@ -1109,9 +1144,22 @@ function update(dt) {
       drone.vy = 0; drone.y += (ty - drone.y) * Math.min(1, 7 * dt); drone.thrust = 1;
       if (Math.random() < .8) parts.push({ x: drone.x - 20, y: drone.y + rnd(-10, 10), vx: -rnd(300, 600), vy: 0, life: .3, max: .3, r: rnd(2, 4), col: '#ff9f1c' });
     } else {
-      drone.vy = Math.min(drone.vy + 1850 * d, 900);
+      const gk = gravK();
+      drone.vy = Math.max(-900, Math.min(drone.vy + 1850 * gk * d, 900));
+      if (evOn() === 'storm') drone.vy += Math.sin(t * 1.6) * 950 * d;
       drone.y += drone.vy * d;
     }
+    if (!ev && !boss && !bossPending && score >= 10 && (evNext -= dt) <= 0) startEvent();
+    if (ev) {
+      if (ev.warn > 0) ev.warn -= dt;
+      else {
+        ev.t -= dt;
+        if (ev.k === 'rain' && Math.random() < dt * 7) items.push({ x: W + 20, y: rnd(120, H - GROUND - 120), type: 'orb' });
+        if (ev.k === 'storm' && Math.random() < dt * .5) flash = Math.max(flash, .35);
+        if (ev.t <= 0) endEvent();
+      }
+    }
+    if (zoneFade > 0) { const b4 = zoneFade; zoneFade -= dt; if (b4 > .45 && zoneFade <= .45 && zoneNext) { theme = zoneNext; zoneNext = null; buildCity(); } }
     if ((nightNext -= dt) <= 0) {
       const opts = [1, 0, -.8].filter(v => v !== nightTarget);
       nightTarget = opts[Math.floor(Math.random() * opts.length)];
@@ -1156,6 +1204,7 @@ function update(dt) {
           burst(p.x + p.w, p.cy, '#5cf2c8', 14, 200, .5);
         } else { combo = 0; sfx.score(); }
         dailyHit('score', score);
+        if (score >= (zoneIdx + 1) * 20 && !zoneNext && zoneFade <= 0) startZone();
         if (!boss && !bossPending && score >= nextBossAt) { bossPending = true; toast('Un boss approche…'); }
         if (levelOf(score) > level) {
           level = levelOf(score); stat('maxLevel', level, true); dailyHit('level', level); sfx.power(); buzz(20, 'perfect');
@@ -1235,6 +1284,7 @@ function sky() {
     cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(s.x * W, s.y * H, s.r, 0, 6.283); cx.fill();
   }
   cx.globalAlpha = 1;
+  if (th.snow) { cx.fillStyle = '#ffffffcc'; for (const s of stars) { const y = (s.y * H * 1.8 + t * (30 + s.r * 30)) % H, x = ((s.x * W - worldX * .05 * s.r + Math.sin(t + s.p) * 10) % W + W) % W; cx.beginPath(); cx.arc(x, y, s.r + .8, 0, 6.283); cx.fill(); } }
   // ringed planet
   const px = W * .78 - (worldX * .01) % (W * 1.6), py = H * .22;
   const pxx = px < -120 ? px + W * 1.6 : px;
@@ -1411,7 +1461,7 @@ function droneSprite() {
   // trail particles for skins that have one
   if (skin.trail && (state === 'play' || state === 'menu') && Math.random() < .6)
     parts.push({ x: d.x - 14, y: d.y + rnd(-6, 8), vx: -rnd(60, 140), vy: rnd(-20, 20), life: .5, max: .5, r: rnd(2, 3.5), col: skin.trail === 'prism' ? hue(t * 120 + rnd(0, 90)) : skin.trail });
-  cx.save(); cx.translate(d.x, d.y); if (miniT > 0) cx.scale(.6, .6);
+  cx.save(); cx.translate(d.x, d.y); if (miniT > 0) cx.scale(.6, .6); if (state === 'play' && gravK() < 0) cx.scale(1, -1);
   if (magnetT > 0) { cx.strokeStyle = '#ff5c8a55'; cx.lineWidth = 2; cx.beginPath(); cx.arc(0, 0, 40 + 6 * Math.sin(t * 8), 0, 6.283); cx.stroke(); }
   drawDrone(cx, skin, { rot: d.rot, thrust: d.thrust, look: Math.min(3, d.vy / -200), time: t, flame: d.thrust > 0 || state === 'menu' || turboLeft > 0 });
   cx.restore();
@@ -1437,13 +1487,14 @@ function hud() {
     y += 26;
   }
   // active bonuses: small timer bars side by side (turbo = one block per pylon left)
-  const active = [[slowT, 'slow'], [magnetT, 'magnet'], [miniT, 'mini'], [doubleT, 'double']].filter(([v]) => v > 0);
-  const n = active.length + (turboLeft > 0 ? 1 : 0);
+  const bars = [[slowT, 'slow'], [magnetT, 'magnet'], [miniT, 'mini'], [doubleT, 'double']].filter(([v]) => v > 0).map(([v, id]) => [Math.min(1, v / upVal(id)), U[id].col]);
+  if (ev && ev.warn <= 0) bars.unshift([Math.max(0, ev.t / ev.dur), EVENTS[ev.k].col]);
+  const n = bars.length + (turboLeft > 0 ? 1 : 0);
   if (n) {
     const w = 34, gap = 6; let x = W / 2 - (n * w + (n - 1) * gap) / 2;
-    for (const [v, id] of active) {
+    for (const [f, col] of bars) {
       cx.fillStyle = '#0008'; cx.fillRect(x, y, w, 5);
-      cx.fillStyle = U[id].col; cx.fillRect(x, y, w * Math.min(1, v / upVal(id)), 5); x += w + gap;
+      cx.fillStyle = col; cx.fillRect(x, y, w * f, 5); x += w + gap;
     }
     if (turboLeft > 0) for (let i = 0; i < turboLeft; i++) { cx.fillStyle = '#ff9f1c'; cx.fillRect(x + i * (w / turboLeft), y, w / turboLeft - 2, 5); }
   }
@@ -1545,6 +1596,15 @@ function draw() {
   }
   cx.globalAlpha = 1;
   if (slowT > 0) { cx.fillStyle = '#c77dff14'; cx.fillRect(0, 0, W, H); }
+  if (evOn() === 'storm') {
+    cx.fillStyle = '#0a1a3a33'; cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = '#bfe0ff66'; cx.lineWidth = 1.5; cx.beginPath();
+    for (const s of stars) { const x = ((s.x * W * 1.3 - t * 520 - s.p * 50) % W + W) % W, y = (s.y * H * 1.9 + t * 900) % H; cx.moveTo(x, y); cx.lineTo(x - 7, y + 20); }
+    cx.stroke();
+  }
+  if (evOn() === 'moon') { cx.fillStyle = '#b8a8ff12'; cx.fillRect(0, 0, W, H); }
+  if (evOn() === 'flip') { cx.fillStyle = '#ff4fd812'; cx.fillRect(0, 0, W, H); }
+  if (zoneFade > 0) { cx.fillStyle = (zoneNext || theme).haze; cx.globalAlpha = Math.max(0, 1 - Math.abs(zoneFade - .45) / .45) * .9; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
   hud();
   drawPreviews();
   if (flash) { cx.fillStyle = `rgba(255,246,238,${flash * .6})`; cx.fillRect(0, 0, W, H); }
