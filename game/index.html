@@ -719,8 +719,10 @@ const ADV = Array.from({ length: 48 }, (_, i) => {
   if (g === 'combo')   { L.n = 3 + Math.floor(i / 12); L.limit = 16 + (i >> 1); L.desc = 'Enchaîne ' + L.n + ' Parfait d\'affilée en ' + L.limit + ' pylônes'; }
   if (g === 'boss')    { L.n = 1; L.boss = w + 1; L.limit = 8 + w; L.desc = 'Bats le boss ' + L.boss; }
   // stars: orbs picked up during the level
-  L.s2 = g === 'orbs' ? L.n + 3 : Math.ceil(L.limit * .3);
-  L.s3 = g === 'orbs' ? L.n + 7 : Math.ceil(L.limit * .5);
+  // (the orb after the last pylon comes too late, so limit - 1 gaps count)
+  const gaps = L.limit - 1;
+  if (g === 'orbs') { L.s2 = Math.max(L.n + 1, Math.ceil(gaps * .65)); L.s3 = Math.max(L.n + 3, Math.ceil(gaps * .82)); }
+  else { L.s2 = Math.ceil(gaps * .25); L.s3 = Math.ceil(gaps * .4); }
   return L;
 });
 const advUnlocked = i => i === 0 || (advStars[i - 1] || 0) > 0;
@@ -820,8 +822,10 @@ function spawnPylon(x) {
   const r = Math.random(), pool = [['shield', .06], ['slow', .05], ['magnet', .06], ['mini', .04], ['double', .04], ['turbo', feat('turbo') ? .03 : 0]];
   let acc = 0, type = null;
   for (const [ty, pr] of pool) { acc += pr; if (r < acc) { type = ty; break; } }
-  if (type && !(type === 'shield' && shieldOn) && turboLeft <= 0) items.push({ x: x + p.w / 2, y: cy, type, p });
-  else if (Math.random() < (mode === 'adv' && advLv.goal === 'orbs' ? 1 : .6)) items.push({ x: x + p.w + 120, y: rnd(150, H - GROUND - 150), type: 'orb' });
+  const pu = type && !(type === 'shield' && shieldOn) && turboLeft <= 0;
+  if (pu) items.push({ x: x + p.w / 2, y: cy, type, p });
+  const orbAll = mode === 'adv' && advLv.goal === 'orbs';
+  if ((orbAll || !pu) && Math.random() < (orbAll ? 1 : mode === 'adv' ? .8 : .6)) items.push({ x: x + p.w + 120, y: rnd(150, H - GROUND - 150), type: 'orb' });
 }
 
 function burst(x, y, col, n, sp = 260, life = .6) {
@@ -843,7 +847,7 @@ function flap() {
 // The installed iPhone app keeps old pages in its cache. On launch, on return to
 // the app and every 5 minutes, fetch the live page with no cache; if its VERSION
 // is newer, reload on a fresh URL, but never in the middle of a game.
-const VERSION = 28;
+const VERSION = 29;
 $('ver').textContent = 'v' + VERSION;
 let pendingUpdate = 0;
 async function checkUpdate() {
